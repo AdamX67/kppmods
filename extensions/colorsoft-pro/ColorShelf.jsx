@@ -436,6 +436,10 @@ function normalizeDeviceBooks(rawItems) {
       accent,
       cover: entry.cover || FALLBACK_COVERS[idx % FALLBACK_COVERS.length],
       path: entry.path || '',
+      cdeKey: entry.cdeKey || '',
+      cdeType: entry.cdeType || '',
+      mimeType: entry.mimeType || '',
+      isRealBook: true,
       uri: entry.path
         ? `file://${entry.path}`
         : 'app://com.lab126.KPPMainApp/?view=KPP_LIBRARY'
@@ -451,6 +455,7 @@ export default function ColorShelf() {
   const [hideStorefront] = useSetting('hideStorefront', true);
   const [gridMode, setGridMode] = useSetting('gridMode', 'gallery');
   const [boldStatusBadges] = useSetting('boldStatusBadges', true);
+  const [replaceHome, setReplaceHome] = useSetting('replaceHome', false);
 
   const [filter, setFilter] = useState('all');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -503,27 +508,75 @@ export default function ColorShelf() {
   });
 
   function openBook(book) {
-    if (book.path && typeof extension.exec === 'function') {
+    // 1. Real local book on the Kindle: invoke stock KPP NativeModules reader
+    //    bridge if exposed, plus open-book.sh via appmgrd / KOReader.
+    if (book.path) {
       setBannerNote(`Opening “${book.title}”…`);
-      extension
-        .exec(
-          [
-            '/usr/bin/lipc-set-prop',
-            'com.lab126.appmgrd',
-            'start',
-            `app://com.lab126.booklet.reader?alis=${book.path}`
-          ],
-          { timeout: 6 }
-        )
-        .catch(() => {
-          try {
-            extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_LIBRARY');
-          } catch {
-            // Ignore in preview
+      try {
+        const nm = extension.RN && extension.RN.NativeModules;
+        if (nm) {
+          const encodedFileUri = 'file://' + encodeURI(book.path);
+          if (
+            nm.KPPBookLauncherModule &&
+            typeof nm.KPPBookLauncherModule.openBook === 'function'
+          ) {
+            nm.KPPBookLauncherModule.openBook(book.path);
+            return;
           }
-        });
+          if (
+            nm.NavigationModule &&
+            typeof nm.NavigationModule.navigateTo === 'function'
+          ) {
+            nm.NavigationModule.navigateTo(
+              `app://com.lab126.booklet.reader/${encodedFileUri}`,
+              {
+                bookFilePath: book.path,
+                asin: book.cdeKey || undefined,
+                cdeType: book.cdeType || undefined
+              }
+            );
+          }
+        }
+      } catch {
+        // Fall through to open-book.sh via LIPC appmgrd
+      }
+
+      if (typeof extension.exec === 'function') {
+        extension
+          .exec(
+            [
+              '/bin/sh',
+              `${extension.root}/open-book.sh`,
+              book.path,
+              book.cdeKey || '',
+              book.cdeType || '',
+              book.id || ''
+            ],
+            { timeout: 8 }
+          )
+          .catch(() => {
+            try {
+              extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_LIBRARY');
+            } catch {
+              // Ignore in preview
+            }
+          });
+        return;
+      }
+    }
+
+    // 2. Sample demo book (when no sideloaded books were found in /mnt/us/documents
+    //    or when testing in the browser preview): jump straight to Kindle Library!
+    if (!book.isRealBook) {
+      setBannerNote('Demo preview card — opening your Kindle Library…');
+      try {
+        extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_LIBRARY');
+      } catch {
+        // Preview captures navigation in inspector.
+      }
       return;
     }
+
     setBannerNote(`Opening “${book.title}”…`);
     try {
       extension.navigate(book.uri);
@@ -705,6 +758,52 @@ export default function ColorShelf() {
               >
                 <Text size={12} style={{ color: '#FFFFFF', fontWeight: 'bold' }}>
                   OK
+                </Text>
+              </NativeButton>
+            </View>
+          ) : null}
+
+          {replaceHome ? (
+            <View
+              style={{
+                width: '100%',
+                borderWidth: 2,
+                borderColor: '#000000',
+                backgroundColor: '#FFFFFF',
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                marginBottom: 14,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <Text size={14} style={{ flex: 1, color: '#000000', marginRight: 10 }}>
+                ColorShelf is replacing stock Home
+              </Text>
+              <NativeButton
+                accessibilityRole="button"
+                accessibilityLabel="Restore Stock Kindle Home"
+                type={0}
+                active={false}
+                onClicked={() => setReplaceHome(false)}
+                style={{
+                  borderWidth: 2,
+                  borderColor: '#000000',
+                  backgroundColor: '#000000',
+                  paddingHorizontal: 10,
+                  paddingVertical: 4
+                }}
+              >
+                <Text
+                  size={12}
+                  style={{
+                    color: '#FFFFFF',
+                    backgroundColor: '#000000',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  Restore Stock Home
                 </Text>
               </NativeButton>
             </View>

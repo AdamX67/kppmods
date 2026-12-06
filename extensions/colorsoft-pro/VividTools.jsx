@@ -451,7 +451,7 @@ export function ColorsoftSettingsPage({
   const [hideStorefront, setHideStorefront] = useSetting('hideStorefront', true);
   const [gridMode, setGridMode] = useSetting('gridMode', 'gallery');
   const [boldStatusBadges, setBoldStatusBadges] = useSetting('boldStatusBadges', true);
-  const [replaceHome, setReplaceHome] = useSetting('replaceHome', true);
+  const [replaceHome, setReplaceHome] = useSetting('replaceHome', false);
   const [hideFloatingBook, setHideFloatingBook] = useSetting('hideFloatingBook', true);
   const triggerFlashRefresh = useAction('flash-refresh');
   const [flashing, setFlashing] = useState(false);
