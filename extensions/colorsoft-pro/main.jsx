@@ -479,6 +479,6 @@ export function activate(extension) {
   });
 
   extension.log(
-    'Colorsoft Pro v1.6.0 activated (stock Kindle UI Kalam font + wallpaper + custom restart)'
+    'Colorsoft Pro v1.6.1 activated (stock Kindle UI Kalam font + wallpaper + custom restart)'
   );
 }

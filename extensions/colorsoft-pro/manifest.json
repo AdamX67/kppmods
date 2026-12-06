@@ -1,11 +1,11 @@
 {
   "schema_version": 2,
   "id": "colorsoft-pro",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "title": "Colorsoft Pro",
   "description": "Default Kindle UI Personalization Toolkit: system-wide Kalam UI font across stock Home, Library & Status Bar, custom stock Home wallpapers, custom Kaleido 3 restart splash, and Vivid UI overrides.",
   "ui": ["main.jsx"],
-  "needs": ["ui-host", "mod-manager", "org.kppmods.statusbar"],
+  "needs": ["ui-host", "mod-manager"],
   "options": {
     "targetFirmware": "5.20.3",
     "targetArchitecture": "kindlehf"
