@@ -449,7 +449,7 @@ export function ColorsoftSettingsPage({
     'sunburst-amber'
   );
   const [hideStorefront, setHideStorefront] = useSetting('hideStorefront', true);
-  const [gridMode, setGridMode] = useSetting('gridMode', 'gallery');
+  const [gridMode, setGridMode] = useSetting('gridMode', 'compact');
   const [boldStatusBadges, setBoldStatusBadges] = useSetting('boldStatusBadges', true);
   const [replaceHome, setReplaceHome] = useSetting('replaceHome', false);
   const [hideFloatingBook, setHideFloatingBook] = useSetting('hideFloatingBook', true);
@@ -558,11 +558,11 @@ export function ColorsoftSettingsPage({
 
       <ToggleRow
         widgetId="colorsoft-pro-gallery-grid"
-        title="Gallery Cover Grid (vs. Compact Grid)"
+        title="Large 2× Gallery Grid (vs. 4× Shelf Grid)"
         description={
           gridMode === 'gallery'
-            ? 'Active: Large 2-column Colorsoft Gallery cards with full progress bars.'
-            : 'Active: Dense 3-column Compact cover grid.'
+            ? 'Active: Large 2-column Gallery covers.'
+            : 'Active: Crisp 4-column Shelf cover grid (KoKindle+ layout).'
         }
         currentState={gridMode === 'gallery'}
         onPress={() => setGridMode(gridMode === 'gallery' ? 'compact' : 'gallery')}

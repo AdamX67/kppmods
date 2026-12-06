@@ -5,6 +5,24 @@ import coverAtlas from './assets/cover-atlas.svg';
 import coverManga from './assets/cover-manga.svg';
 import coverBotany from './assets/cover-botany.svg';
 import coverComics from './assets/cover-comics.svg';
+import iconGridView from './assets/grid-view.svg';
+import iconListView from './assets/list-view.svg';
+import iconPalette from './assets/palette.svg';
+import iconFlash from './assets/flash-refresh.svg';
+
+export const SHELF_ICONS = Object.freeze({
+  grid: iconGridView,
+  list: iconListView,
+  palette: iconPalette,
+  flash: iconFlash
+});
+
+export const SHELF_NAV_TABS = Object.freeze([
+  { value: 'recent', label: 'Recent' },
+  { value: 'folders', label: 'Folders' },
+  { value: 'comics', label: 'Comics' },
+  { value: 'authors', label: 'Authors' }
+]);
 
 export const JEWEL_TONES = Object.freeze({
   royalBlue: '#0044CC',
@@ -171,78 +189,84 @@ export const LIBRARY_BOOKS = Object.freeze([
     id: 'chromatic-atlas',
     title: 'The Chromatic Atlas of Cartography',
     author: 'Elena Vance & K. Takahashi',
+    folder: 'Reference',
     status: 'Reading',
     category: 'book',
     progress: 68,
-    chapter: 'Ch. 7 · Meridian Plates',
-    pagesLeft: '42 pages left in chapter',
+    chapter: 'Opened today',
+    pagesLeft: '68% read',
     accent: JEWEL_TONES.royalBlue,
     cover: coverAtlas,
-    uri: 'app://com.lab126.booklet.reader/?asin=B0CSATLAS01'
+    uri: 'app://com.lab126.KPPMainApp/?view=KPP_LIBRARY'
   },
   {
     id: 'orbital-rail-vol4',
-    title: 'Orbital Railworks · Vol. 4 (Deluxe Color)',
+    title: 'Orbital Railworks · Vol. 4',
     author: 'Haruto Sato',
+    folder: 'Manga',
     status: 'Reading',
     category: 'comics',
     progress: 45,
-    chapter: 'Episode 19 · Solis Crossing',
-    pagesLeft: '98 panels remaining',
+    chapter: 'Opened yesterday',
+    pagesLeft: '45% read',
     accent: JEWEL_TONES.crimson,
     cover: coverManga,
-    uri: 'app://com.lab126.booklet.reader/?asin=B0CSMANGA04'
+    uri: 'app://com.lab126.KPPMainApp/?view=KPP_LIBRARY'
   },
   {
     id: 'alpine-flora',
-    title: 'Illustrated Field Guide to Taiwan Alpine Flora',
+    title: 'Field Guide to Taiwan Alpine Flora',
     author: 'Dr. Mei-Ling Chen',
+    folder: 'Reference',
     status: 'Up Next',
     category: 'book',
     progress: 0,
-    chapter: '184 Full-Color Plates',
-    pagesLeft: 'Unread · 312 pages',
+    chapter: '184 Color Plates',
+    pagesLeft: 'New',
     accent: JEWEL_TONES.emerald,
     cover: coverBotany,
-    uri: 'app://com.lab126.booklet.reader/?asin=B0CSFLORA02'
+    uri: 'app://com.lab126.KPPMainApp/?view=KPP_LIBRARY'
   },
   {
     id: 'prism-city-omnibus',
-    title: 'Prism City Detective · Omnibus Edition',
-    author: 'Marco Bellini & J. Cho',
+    title: 'Prism City Detective · Omnibus',
+    author: 'Marco Bellini',
+    folder: 'Comics',
     status: 'Up Next',
     category: 'comics',
-    progress: 0,
-    chapter: 'Issues #1–#12 Remastered',
-    pagesLeft: 'Unread · Graphic Novel',
+    progress: 12,
+    chapter: 'Issues #1–#12',
+    pagesLeft: '12% read',
     accent: JEWEL_TONES.amber,
     cover: coverComics,
-    uri: 'app://com.lab126.booklet.reader/?asin=B0CSCOMIC09'
+    uri: 'app://com.lab126.KPPMainApp/?view=KPP_LIBRARY'
   },
   {
     id: 'bauhaus-color-theory',
     title: 'Interaction of Pigment & Light',
     author: 'Josef & Anni Archive',
+    folder: 'Art & Design',
     status: 'Finished',
     category: 'book',
     progress: 100,
-    chapter: 'Completed · 24 Highlights',
-    pagesLeft: 'Finished',
+    chapter: 'Completed',
+    pagesLeft: 'Read',
     accent: JEWEL_TONES.emerald,
     cover: coverAtlas,
-    uri: 'app://com.lab126.booklet.reader/?asin=B0CSBAUHAUS'
+    uri: 'app://com.lab126.KPPMainApp/?view=KPP_LIBRARY'
   },
   {
     id: 'kaleido-sketchbook',
-    title: 'Kyoto Watercolor Tramways (Manga Anthology)',
+    title: 'Kyoto Watercolor Tramways',
     author: 'Aoi Nakamura',
+    folder: 'Manga',
     status: 'Finished',
     category: 'comics',
     progress: 100,
-    chapter: 'Completed · Full Color',
-    pagesLeft: 'Finished',
+    chapter: 'Completed',
+    pagesLeft: 'Read',
     accent: JEWEL_TONES.crimson,
     cover: coverManga,
-    uri: 'app://com.lab126.booklet.reader/?asin=B0CSKYOTO07'
+    uri: 'app://com.lab126.KPPMainApp/?view=KPP_LIBRARY'
   }
 ]);
