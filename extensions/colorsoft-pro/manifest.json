@@ -1,13 +1,12 @@
 {
   "schema_version": 2,
   "id": "colorsoft-pro",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "title": "Colorsoft Pro",
-  "description": "Colorsoft Power Toolkit & ColorShelf Launcher: 1-tap Kalam UI font engine, custom Home screen wallpapers, customized Kaleido 3 restart screen, nested folder collections, and 5.20.3 native hooks.",
+  "description": "Default Kindle UI Personalization Toolkit: system-wide Kalam UI font across stock Home, Library & Status Bar, custom stock Home wallpapers, custom Kaleido 3 restart splash, and Vivid UI overrides.",
   "ui": ["main.jsx"],
-  "needs": ["ui-host", "mod-manager"],
+  "needs": ["ui-host", "mod-manager", "org.kppmods.statusbar"],
   "options": {
-    "tabTitle": "ColorShelf",
     "targetFirmware": "5.20.3",
     "targetArchitecture": "kindlehf"
   },
@@ -15,15 +14,10 @@
     "vividEnabled": true,
     "themePreset": "vivid-editorial",
     "highlightSwatch": "sunburst-amber",
-    "uiFont": "ember",
+    "uiFont": "kalam",
     "homeBackground": "none",
     "restartTheme": "editorial",
-    "restartQuote": "“Every page in full Kaleido 3 color.”",
-    "hideStorefront": true,
-    "gridMode": "compact",
-    "boldStatusBadges": true,
-    "replaceHome": false,
-    "hideFloatingBook": true
+    "restartQuote": "“Every page in full Kaleido 3 color.”"
   },
   "settingsSchema": {
     "vividEnabled": {
@@ -46,36 +40,11 @@
     },
     "restartQuote": {
       "type": "string"
-    },
-    "hideStorefront": {
-      "type": "boolean"
-    },
-    "gridMode": {
-      "type": "string"
-    },
-    "boldStatusBadges": {
-      "type": "boolean"
-    },
-    "replaceHome": {
-      "type": "boolean"
-    },
-    "hideFloatingBook": {
-      "type": "boolean"
     }
   },
   "actions": {
     "device-flash-refresh": {
       "argv": ["/bin/sh", "flash-refresh.sh"],
-      "user": "framework",
-      "timeout": 10
-    },
-    "open-colorshelf": {
-      "argv": [
-        "/usr/bin/lipc-set-prop",
-        "com.lab126.appmgrd",
-        "start",
-        "app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_COLORSHELF"
-      ],
       "user": "framework",
       "timeout": 10
     },
@@ -92,12 +61,6 @@
   },
   "apps": [
     {
-      "id": "colorshelf",
-      "title": "ColorShelf",
-      "icon": "assets/colorshelf.svg",
-      "action": "open-colorshelf"
-    },
-    {
       "id": "colorsoft-toolkit",
       "title": "Colorsoft Toolkit",
       "icon": "assets/toolkit.svg",
@@ -105,12 +68,18 @@
     }
   ],
   "native": {
-    "kppmainapp": ["lib/libkppmods-colorsoft-pro.so"]
+    "kppmainapp": ["lib/libkppmods-colorsoft-pro.so"],
+    "statusbar": ["lib/libkppmods-colorsoft-pro.so"]
   },
   "modules": [
     {
       "id": "colorsoft-vivid",
       "process": "kppmainapp",
+      "path": "lib/libkppmods-colorsoft-pro.so"
+    },
+    {
+      "id": "colorsoft-statusbar-font",
+      "process": "statusbar",
       "path": "lib/libkppmods-colorsoft-pro.so"
     }
   ]

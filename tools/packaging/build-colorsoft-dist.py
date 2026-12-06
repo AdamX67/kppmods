@@ -348,7 +348,7 @@ def main() -> None:
 
         full_staged = install_dir / "usr/lib/kppmods/extensions/colorsoft-pro"
         # Clean uncompiled JSX local modules that esbuild already bundled into main.js
-        for extra_src in ("ColorShelf.jsx", "VividTools.jsx", "palette.js"):
+        for extra_src in ("VividTools.jsx", "palette.js"):
             p = full_staged / extra_src
             if p.exists():
                 p.unlink()
@@ -397,7 +397,7 @@ def main() -> None:
         ui_manifest.pop("modules", None)
         ui_manifest["description"] = (
             "Colorsoft Pro (Standalone UI-Only Safe Fallback for Firmware 5.20.3) "
-            "— ColorShelf, Vivid UI Quick Settings, Highlight Swatches & Calibration Strip."
+            "— Default Kindle UI Font Switcher, Stock Home Wallpapers & Custom Restart."
         )
         (ui_only_staged / "manifest.json").write_text(
             json.dumps(ui_manifest, indent=2) + "\n"
@@ -444,23 +444,24 @@ def main() -> None:
 ## Included Artifacts
 
 1. **`{full_ipk.name}`** *(Recommended)*
-   Full `opkg` package containing compiled Hermes/ES5 React UI (`main.js`), Kaleido 3 SVG assets, flash-refresh script, and the `armhf` (`kindlehf`) C++ native rendering plugin (`libkppmods-colorsoft-pro.so`).
+   Full `opkg` package containing compiled Hermes/ES5 React UI (`main.js`), bundled `Kalam` TTF fonts, Kaleido 3 SVG wallpapers & restart art, and the `armhf` (`kindlehf`) C++ native Pango/Cairo rendering plugin (`libkppmods-colorsoft-pro.so`) for `KPPMainApp` + `JunoStatusBarDriver`.
 2. **`{ui_ipk.name}`** *(Safe UI-Only Fallback)*
-   Standalone `opkg` package with the exact same UI features (ColorShelf, Vivid UI Quick Settings, Highlight Palette Presets, Calibration Strip) and **zero native `LD_PRELOAD` / C++ hooks**.
+   Standalone `opkg` package with the Default Kindle UI React Native font switcher, Stock Home Wallpapers, Custom Restart Screen, and Vivid UI Quick Settings — with **zero native `LD_PRELOAD` / C++ hooks**.
 3. **`{full_bundle.name}`** & **`{ui_bundle.name}`**
    Direct extension directory tarballs for manual SFTP/USB extraction into `/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/`.
 4. **`colorsoft-pro-ui.bundle.js`** & **`libkppmods-colorsoft-pro.so`**
    Individual compiled artifacts for quick inspection or `dev-device.py` live hot-reload.
 
-## Installing from Android via SFTP / SSH
+## Installing or Upgrading on Kindle via SSH (`[root@kindle us]#`)
 
-1. Transfer `{full_ipk.name}` (or `{ui_ipk.name}`) to `/mnt/us/` on your Kindle Colorsoft.
-2. Over SSH (`root@<kindle-ip>`):
-   ```sh
-   /var/run/eink-sdk/bin/opkg install /mnt/us/{full_ipk.name}
-   /var/run/eink-sdk/usr/bin/kppmods-start colorsoft-pro
-   ```
-3. Open **Settings → Extensions** (or KPP Mods) to verify **Colorsoft Pro** is enabled, then tap the **ColorShelf** tab in the navigation bar or pull down **Quick Settings → Colorsoft Vivid UI**.
+```sh
+curl -L -o /mnt/us/{full_ipk.name} https://raw.githubusercontent.com/AdamX67/kppmods/arena/44cebdc4-kppmods/releases/colorsoft-pro/{full_ipk.name}
+rm -f /var/local/kppmods/state/data/colorsoft-pro.json /mnt/us/.eink-sdk/var/lib/kppmods/data/colorsoft-pro.json
+/bin/sh /mnt/us/.eink-sdk/control/run opkg install --force-reinstall /mnt/us/{full_ipk.name}
+/bin/sh /mnt/us/.eink-sdk/control/run /var/run/eink-sdk/usr/bin/kppmods-start
+```
+
+Open your **default Kindle Home or Library** — the entire stock Kindle UI and top Status Bar render in **Kalam** automatically, with **Quick Settings → Kalam UI Font / Colorsoft Toolkit / Fast Restart** available via a top-down swipe anywhere.
 """
         )
 

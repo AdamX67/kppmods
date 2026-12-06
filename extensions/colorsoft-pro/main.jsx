@@ -11,7 +11,6 @@ import {
   View as KindleView
 } from 'react-kindle';
 import { useAction, useExtension, useSetting } from '@kppmods/react';
-import ColorShelf from './ColorShelf';
 import {
   CalibrationStrip,
   ColorsoftSettingsPage,
@@ -20,7 +19,129 @@ import {
   HighlightPalettePicker,
   PowerPersonalizationToolkit
 } from './VividTools';
-import { THEME_PRESETS, resolvePalette, resolveUiFontFamily } from './palette';
+import {
+  HOME_BACKGROUNDS,
+  THEME_PRESETS,
+  resolvePalette,
+  resolveUiFontFamily
+} from './palette';
+
+// Preserve Kindle's private PUA symbol/icon fonts so glyphs never turn into boxes.
+function isSymbolFont(family) {
+  if (!family) return false;
+  return /Symbol|Icon|Mono|Code|Math|Dingbat|Emoji/i.test(String(family));
+}
+
+function resolveWallpaperUri(extension, homeBackground) {
+  if (!homeBackground || homeBackground === 'none') return null;
+  if (homeBackground.indexOf('custom:') === 0) {
+    return `file://${homeBackground.slice(7)}`;
+  }
+  const found = HOME_BACKGROUNDS.find((item) => item.id === homeBackground);
+  if (!found || !found.source) return null;
+  if (typeof found.source === 'string') return found.source;
+  if (found.source && found.source.uri) return found.source.uri;
+  return null;
+}
+
+// Patch default Kindle React / React Native UI so:
+// 1. All stock `ReactNative.Text` components in Home, Library, Quick Settings,
+//    Settings, and Chrome menus render in Kalam (or Bookerly) dynamically!
+// 2. Stock Kindle Home (`KPP_HOME.renderHomeFeed`) keeps 100% of Amazon's real
+//    book opening & layout while layering your custom wallpaper cleanly behind it!
+function installDefaultKindleUiEnhancer(extension) {
+  const { React, RN } = extension;
+  if (!React || !RN) return;
+
+  // 1. Global React.createElement font enhancer for stock RN.Text
+  if (!React.__colorsoftFontPatched) {
+    const origCreateElement = React.createElement;
+    const NativeText = RN.Text;
+    React.__colorsoftFontPatched = true;
+    React.createElement = function colorsoftCreateElement(type, props, ...children) {
+      const activeFont = extension.settings.get('uiFont', 'kalam');
+      const family = resolveUiFontFamily(activeFont);
+      if (family && (type === NativeText || type === 'RCTText' || type === 'Text')) {
+        const prevStyle = props && props.style;
+        let skip = false;
+        if (prevStyle) {
+          const flat =
+            RN.StyleSheet && typeof RN.StyleSheet.flatten === 'function'
+              ? RN.StyleSheet.flatten(prevStyle)
+              : prevStyle;
+          if (flat && isSymbolFont(flat.fontFamily)) {
+            skip = true;
+          }
+        }
+        if (!skip) {
+          const nextProps = Object.assign({}, props || {}, {
+            style: prevStyle
+              ? [prevStyle, { fontFamily: family }]
+              : { fontFamily: family }
+          });
+          return origCreateElement.call(this, type, nextProps, ...children);
+        }
+      }
+      return origCreateElement.call(this, type, props, ...children);
+    };
+
+    extension.onDispose(() => {
+      React.createElement = origCreateElement;
+      delete React.__colorsoftFontPatched;
+    });
+  }
+
+  // 2. Non-destructive Stock Kindle Home Wallpaper Layer (`KPP_HOME.renderHomeFeed`)
+  //    Never replaces stock Home — calls `origRenderHomeFeed` directly so stock book
+  //    covers, Library, and Whispersync work 100% natively!
+  try {
+    const hostGlobal = typeof globalThis !== 'undefined' ? globalThis : window;
+    if (hostGlobal.KPPMods && typeof hostGlobal.KPPMods.stock === 'function') {
+      const viewsMod = hostGlobal.KPPMods.stock(
+        'views',
+        (m) => m && m.KPPViews && m.KPPViews.KPP_HOME
+      );
+      const proto =
+        viewsMod &&
+        viewsMod.KPPViews.KPP_HOME.component &&
+        viewsMod.KPPViews.KPP_HOME.component.prototype;
+      if (proto && typeof proto.renderHomeFeed === 'function' && !proto.__colorsoftBg) {
+        const origRenderHomeFeed = proto.renderHomeFeed;
+        proto.__colorsoftBg = true;
+        proto.renderHomeFeed = function colorsoftStockHomeFeed(...args) {
+          const stockFeed = origRenderHomeFeed.apply(this, args);
+          const bgId = extension.settings.get('homeBackground', 'none');
+          const uri = resolveWallpaperUri(extension, bgId);
+          if (!uri || !RN.Image || !RN.View) return stockFeed;
+          return React.createElement(
+            RN.View,
+            { style: { flex: 1 } },
+            React.createElement(RN.Image, {
+              source: typeof uri === 'string' ? { uri } : uri,
+              resizeMode: 'cover',
+              style: {
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100%',
+                height: '100%'
+              }
+            }),
+            stockFeed
+          );
+        };
+        extension.onDispose(() => {
+          proto.renderHomeFeed = origRenderHomeFeed;
+          delete proto.__colorsoftBg;
+        });
+      }
+    }
+  } catch {
+    // Safe no-op in browser preview (preview handles Home wallpaper directly)
+  }
+}
 
 function VividQuickStudio() {
   const extension = useExtension();
@@ -30,7 +151,7 @@ function VividQuickStudio() {
     'highlightSwatch',
     'sunburst-amber'
   );
-  const [uiFont] = useSetting('uiFont', 'ember');
+  const [uiFont] = useSetting('uiFont', 'kalam');
   const triggerFlashRefresh = useAction('flash-refresh');
   const [flashing, setFlashing] = useState(false);
 
@@ -79,18 +200,16 @@ function VividQuickStudio() {
                 Colorsoft Power Toolkit
               </Text>
               <Text size={14} style={{ color: palette.mutedInk, fontFamily }}>
-                UI Font · Home Wallpapers · Custom Restart · Firmware 5.20.3
+                Default Kindle UI Font (Kalam) · Stock Home Wallpaper · Custom Restart
               </Text>
             </View>
             <Button
               variant="secondary"
               onPress={() =>
-                extension.navigate(
-                  'app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_COLORSHELF'
-                )
+                extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_HOME')
               }
             >
-              ColorShelf
+              Kindle Home
             </Button>
           </View>
 
@@ -108,7 +227,7 @@ function VividQuickStudio() {
           >
             <SettingsRow
               title="Master Colorsoft Vivid UI"
-              description="Toggle high-contrast Kaleido 3 theme overrides across launcher and native dialogs."
+              description="Toggle high-contrast Kaleido 3 theme overrides across stock Kindle UI and dialogs."
               style={{ borderBottomWidth: 0, minHeight: 88, paddingVertical: 14 }}
             >
               <SettingsToggle
@@ -174,11 +293,10 @@ export function activate(extension) {
   extension.icons.add({ id: 'vivid-off', path: 'assets/vivid-off.svg' });
   extension.icons.add({ id: 'vivid-on', path: 'assets/vivid-on.svg' });
   extension.icons.add({ id: 'flash-refresh', path: 'assets/flash-refresh.svg' });
-  extension.icons.add({ id: 'colorshelf', path: 'assets/colorshelf.svg' });
   extension.icons.add({ id: 'restart', path: 'assets/restart.svg' });
   extension.icons.add({ id: 'toolkit', path: 'assets/toolkit.svg' });
 
-  // Ensure bundled Kalam TTF fonts are mirrored to /mnt/us/fonts on boot
+  // Mirror bundled Kalam TTF fonts to /mnt/us/fonts on startup
   if (typeof extension.exec === 'function') {
     extension
       .exec(['/bin/sh', `${extension.root}/system-customizer.sh`, 'install-fonts'], {
@@ -187,29 +305,14 @@ export function activate(extension) {
       .catch(() => {});
   }
 
-  function syncFloatingBookHide() {
-    extension.tabs.remove('hide-chrome.lastBook.button');
-    if (extension.settings.get('hideFloatingBook', true)) {
-      extension.tabs.hide('chrome.lastBook.button');
-    }
-  }
-  syncFloatingBookHide();
+  // Enhance stock Kindle UI in-place (keeps 100% default stock Home & Library!)
+  installDefaultKindleUiEnhancer(extension);
 
-  // 1. Register ColorShelf launcher tab in the main Kindle nav bar
-  const colorShelfTabId = extension.tabs.add({
-    id: 'colorshelf',
-    title: extension.options.tabTitle || 'ColorShelf',
-    component: ColorShelf,
-    order: 5
-  });
-  const colorShelfRoute =
-    'app://com.lab126.KPPMainApp/?view=KPP_MOD_' +
-    colorShelfTabId.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
-
-  // Dedicated Power Toolkit & Vivid Studio route
+  // Hidden route for the Power Toolkit & Vivid Studio (opened from Quick Settings,
+  // Status Bar icon, three-dot menu, or Apps launcher — zero footer clutter!)
   const studioTabId = extension.tabs.add({
     id: 'vivid-studio',
-    title: 'Colorsoft Power Toolkit',
+    title: 'Colorsoft Toolkit',
     component: VividQuickStudio,
     footer: false
   });
@@ -217,19 +320,19 @@ export function activate(extension) {
     'app://com.lab126.KPPMainApp/?view=KPP_MOD_' +
     studioTabId.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
 
-  function syncHomeReplacement() {
-    extension.home.remove('colorshelf-home');
-    if (extension.settings.get('replaceHome', false)) {
-      extension.home.add({
-        id: 'colorshelf-home',
-        component: ColorShelf,
-        order: 0
-      });
-    }
+  // 1-Tap Status Bar icon right next to Wi-Fi & Battery for instant access anywhere!
+  try {
+    extension.status.add({
+      id: 'toolkit-status',
+      title: 'Colorsoft Toolkit',
+      icon: 'colorsoft-pro:toolkit',
+      uri: studioRoute
+    });
+  } catch {
+    // Safe if org.kppmods.statusbar is not active
   }
-  syncHomeReplacement();
 
-  // 2. Register JavaScript actions for Quick Settings & UI buttons
+  // Actions for Quick Settings tiles
   extension.actions.add({
     id: 'toggle-vivid-ui',
     run: async () => {
@@ -242,7 +345,7 @@ export function activate(extension) {
   extension.actions.add({
     id: 'toggle-kalam-font',
     run: async () => {
-      const cur = extension.settings.get('uiFont', 'ember');
+      const cur = extension.settings.get('uiFont', 'kalam');
       const next = cur === 'kalam' ? 'ember' : 'kalam';
       await extension.settings.set('uiFont', next);
       return { uiFont: next };
@@ -252,9 +355,6 @@ export function activate(extension) {
   extension.actions.add({
     id: 'open-vivid-studio',
     run: async () => {
-      await extension.events.emit('colorsoft:open-vivid-sheet', {
-        timestamp: Date.now()
-      });
       extension.navigate(studioRoute);
       return { opened: studioRoute };
     }
@@ -280,13 +380,13 @@ export function activate(extension) {
       try {
         await extension.execute('device-flash-refresh');
       } catch {
-        // Safe fallback in browser preview or restricted environments
+        // Safe fallback in browser preview
       }
       return { refreshed: true };
     }
   });
 
-  // 3. Quick Settings control tiles (1-swipe access from anywhere on Kindle!)
+  // Quick Settings control tiles (1 swipe from top anywhere in stock Kindle UI!)
   extension.quickSettings.add({
     id: 'vivid-ui',
     title: 'Colorsoft Toolkit',
@@ -310,7 +410,7 @@ export function activate(extension) {
     action: 'toggle-kalam-font',
     close: false,
     order: 2,
-    value: () => extension.settings.get('uiFont', 'ember') === 'kalam',
+    value: () => extension.settings.get('uiFont', 'kalam') === 'kalam',
     subscribe: (listener) =>
       extension.settings.subscribe(({ key }) => {
         if (key === 'uiFont') listener();
@@ -362,7 +462,7 @@ export function activate(extension) {
       })
   });
 
-  // 4. Settings -> Extensions -> Colorsoft Pro + top-bar & three-dot shortcuts
+  // Settings -> Extensions -> Colorsoft Pro + stock three-dot menu shortcut
   extension.settingsPages.add({
     id: 'settings',
     title: 'Colorsoft Pro',
@@ -378,17 +478,7 @@ export function activate(extension) {
     order: 5
   });
 
-  extension.menuItems.add({
-    id: 'colorshelf-menu',
-    title: 'Open ColorShelf',
-    uri: colorShelfRoute,
-    order: 6
-  });
-
-  extension.settings.subscribe(({ key }) => {
-    if (key === 'replaceHome') syncHomeReplacement();
-    if (key === 'hideFloatingBook') syncFloatingBookHide();
-  });
-
-  extension.log('Colorsoft Pro v1.5.0 activated for firmware 5.20.3 (kindlehf)');
+  extension.log(
+    'Colorsoft Pro v1.6.0 activated (stock Kindle UI Kalam font + wallpaper + custom restart)'
+  );
 }

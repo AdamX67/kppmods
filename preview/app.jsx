@@ -12,6 +12,7 @@ import { configureViewport, clickChrome } from './native.jsx';
 import {
   initialize,
   entries,
+  getExtension,
   useRegistry,
   useEvents,
   subscribe,
@@ -50,15 +51,41 @@ const books = [
     pattern: 'dark'
   }
 ];
-function Library() {
+function Library({ isHome }) {
+  let bgUrl = null;
+  try {
+    const ext = getExtension('colorsoft-pro');
+    const bgId = ext.settings.get('homeBackground', 'none');
+    if (isHome && bgId && bgId !== 'none') {
+      bgUrl = `/assets/colorsoft-pro/assets/bg-${bgId}.svg`;
+    }
+  } catch {
+    // Ignore when colorsoft-pro is not loaded
+  }
   return (
-    <div className="library">
-      <h2>Your library</h2>
-      <p>Sample catalogue for local development</p>
+    <div
+      className="library"
+      style={
+        bgUrl
+          ? {
+              backgroundImage: `url(${bgUrl})`,
+              backgroundSize: 'cover',
+              minHeight: '100%'
+            }
+          : undefined
+      }
+    >
+      <h2>{isHome ? 'From Your Library (Default Kindle Home)' : 'Your library'}</h2>
+      <p>
+        {isHome
+          ? 'Default Kindle Home UI — rendered in your active UI font & wallpaper'
+          : 'Sample catalogue for local development'}
+      </p>
       <div className="books">
         {books.map((book) => (
           <button
             key={book.title}
+            style={{ background: '#ffffff' }}
             onClick={() => navigate('app://reader/' + encodeURIComponent(book.title))}
           >
             <div className={'book-cover ' + book.pattern}>
@@ -300,9 +327,26 @@ function Workbench() {
   useEffect(() => {
     configureViewport({ width: size.width, height: size.height - 94 });
   }, [size]);
+  const [, setSettingsRev] = useState(0);
   useEffect(() => {
-    sessionStorage.setItem('kppmods:preview:route', route);
-  }, [route]);
+    try {
+      return getExtension('colorsoft-pro').settings.subscribe(() =>
+        setSettingsRev((r) => r + 1)
+      );
+    } catch {
+      return undefined;
+    }
+  }, []);
+  const previewUiFont = (() => {
+    try {
+      const f = getExtension('colorsoft-pro').settings.get('uiFont', 'kalam');
+      if (f === 'kalam') return "'Kalam', cursive, sans-serif";
+      if (f === 'bookerly') return "Georgia, 'Bookerly', serif";
+    } catch {
+      // Ignore
+    }
+    return undefined;
+  })();
   const changeProfile = (value) => {
     localStorage.setItem('kppmods:preview:profile', value);
     setProfile(value);
@@ -340,7 +384,8 @@ function Workbench() {
     if (custom) return <custom.component />;
     if (route === 'library' && libraryReplacement)
       return <libraryReplacement.component />;
-    if (route === 'home' || route === 'library') return <Library />;
+    if (route === 'home' || route === 'library')
+      return <Library isHome={route === 'home'} />;
     if (route === 'settings')
       return (
         <div className="library">
@@ -513,7 +558,11 @@ function Workbench() {
             >
               <div
                 className="screen"
-                style={{ width: size.width, height: size.height }}
+                style={{
+                  width: size.width,
+                  height: size.height,
+                  fontFamily: previewUiFont
+                }}
               >
                 <div className="status-bar">
                   <span>9:41</span>

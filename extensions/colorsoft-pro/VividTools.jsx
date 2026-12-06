@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import {
-  BottomSheet,
   Button,
   Divider,
   Image,
   Overlay,
-  RadioGroup,
   SettingsRow,
   SettingsToggle,
   Text,
@@ -298,7 +296,7 @@ export function CustomRestartSplashOverlay() {
     'restartQuote',
     '“Every page in full Kaleido 3 color.”'
   );
-  const [uiFont] = useSetting('uiFont', 'ember');
+  const [uiFont] = useSetting('uiFont', 'kalam');
   const [activeMode, setActiveMode] = useState(null); // null | 'preview' | 'ui' | 'device'
   const [stepPct, setStepPct] = useState(28);
 
@@ -363,7 +361,6 @@ export function CustomRestartSplashOverlay() {
             alignItems: 'center'
           }}
         >
-          {/* Top Kaleido Color Strip */}
           <View
             style={{
               width: '100%',
@@ -441,7 +438,6 @@ export function CustomRestartSplashOverlay() {
             {spec.caption}
           </Text>
 
-          {/* Animated E-Ink Step Bar */}
           <View
             style={{
               width: 280,
@@ -488,14 +484,13 @@ export function CustomRestartSplashOverlay() {
 
 export function PowerPersonalizationToolkit({ compact = false }) {
   const extension = useExtension();
-  const [uiFont, setUiFont] = useSetting('uiFont', 'ember');
+  const [uiFont, setUiFont] = useSetting('uiFont', 'kalam');
   const [homeBackground, setHomeBackground] = useSetting('homeBackground', 'none');
   const [restartTheme, setRestartTheme] = useSetting('restartTheme', 'editorial');
   const [restartQuote, setRestartQuote] = useSetting(
     'restartQuote',
     '“Every page in full Kaleido 3 color.”'
   );
-  const [replaceHome, setReplaceHome] = useSetting('replaceHome', false);
   const [vividEnabled, setVividEnabled] = useSetting('vividEnabled', true);
   const [customWallpapers, setCustomWallpapers] = useState([]);
   const [syncStatus, setSyncStatus] = useState('');
@@ -535,16 +530,16 @@ export function PowerPersonalizationToolkit({ compact = false }) {
         .then(() => {
           setSyncStatus(
             nextFontId === 'kalam'
-              ? 'Kalam UI font active! Tap Fast UI Restart below if stock chrome needs a refresh.'
-              : `${nextFontId === 'bookerly' ? 'Bookerly' : 'Amazon Ember'} UI font active.`
+              ? 'Default Kindle UI font set to Kalam! Tap ↻ Restart UI below so already-cached stock tabs redraw in Kalam.'
+              : `Default Kindle UI font set to ${nextFontId === 'bookerly' ? 'Bookerly' : 'Amazon Ember'}.`
           );
         })
         .catch(() => {});
     } else {
       setSyncStatus(
         nextFontId === 'kalam'
-          ? 'Kalam handcrafted UI font applied live!'
-          : `${nextFontId === 'bookerly' ? 'Bookerly' : 'Amazon Ember'} UI font applied!`
+          ? 'Default Kindle UI font set to Kalam (applied live across Home, Library & tabs)!'
+          : `Default Kindle UI font set to ${nextFontId === 'bookerly' ? 'Bookerly' : 'Amazon Ember'}!`
       );
     }
   }
@@ -552,9 +547,9 @@ export function PowerPersonalizationToolkit({ compact = false }) {
   function cycleQuote() {
     const quotes = [
       '“Every page in full Kaleido 3 color.”',
-      '“Your Kindle. Zero ads. Pure ink & pigment.”',
-      '“Take a breath — loading your library.”',
-      '“Colorsoft Pro · Firmware 5.20.3 Studio”'
+      '“Default Kindle UI · Handcrafted in Kalam.”',
+      '“Take a breath — reloading your Kindle.”',
+      '“Colorsoft Toolkit · Firmware 5.20.3”'
     ];
     const idx = quotes.indexOf(restartQuote);
     setRestartQuote(quotes[(idx + 1) % quotes.length]);
@@ -598,7 +593,7 @@ export function PowerPersonalizationToolkit({ compact = false }) {
             fontFamily
           }}
         >
-          INSTANT ACCESSIBILITY & SPEED ACTIONS
+          DEFAULT KINDLE UI · INSTANT ACTIONS (NO EXTRA LAUNCHER)
         </Text>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
@@ -629,7 +624,7 @@ export function PowerPersonalizationToolkit({ compact = false }) {
                   fontFamily: 'Kalam'
                 }}
               >
-                {uiFont === 'kalam' ? '✓ Kalam Font ON' : 'Aa Switch to Kalam'}
+                {uiFont === 'kalam' ? '✓ Kalam Default UI ON' : 'Aa Use Kalam UI Font'}
               </Text>
             </NativeButton>
           </View>
@@ -663,15 +658,17 @@ export function PowerPersonalizationToolkit({ compact = false }) {
           <View style={{ width: '50%', paddingHorizontal: 4 }}>
             <NativeButton
               accessibilityRole="button"
-              accessibilityLabel="Toggle Default Kindle Home"
+              accessibilityLabel="Return to Stock Kindle Home"
               type={0}
               active={false}
-              onClicked={() => setReplaceHome(!replaceHome)}
+              onClicked={() =>
+                extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_HOME')
+              }
               style={{
                 width: '100%',
                 borderWidth: 2,
                 borderColor: '#000000',
-                backgroundColor: replaceHome ? '#000000' : '#FFFFFF',
+                backgroundColor: '#FFFFFF',
                 paddingVertical: 10,
                 paddingHorizontal: 10,
                 alignItems: 'center'
@@ -679,14 +676,9 @@ export function PowerPersonalizationToolkit({ compact = false }) {
             >
               <Text
                 size={14}
-                style={{
-                  fontWeight: 'bold',
-                  color: replaceHome ? '#FFFFFF' : '#000000',
-                  backgroundColor: replaceHome ? '#000000' : '#FFFFFF',
-                  fontFamily
-                }}
+                style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
               >
-                {replaceHome ? '★ Default Home ON' : '☆ Set Default Home'}
+                ⌂ Back to Kindle Home
               </Text>
             </NativeButton>
           </View>
@@ -717,7 +709,7 @@ export function PowerPersonalizationToolkit({ compact = false }) {
                   fontFamily
                 }}
               >
-                ↻ Fast UI Restart
+                ↻ Apply & Restart UI
               </Text>
             </NativeButton>
           </View>
@@ -738,7 +730,7 @@ export function PowerPersonalizationToolkit({ compact = false }) {
         ) : null}
       </View>
 
-      {/* 2. System & UI Font Switcher (Ember / Kalam / Bookerly) */}
+      {/* 2. Default Kindle UI Font Engine (Kalam / Bookerly / Stock Ember) */}
       <View
         style={{
           width: '100%',
@@ -754,11 +746,11 @@ export function PowerPersonalizationToolkit({ compact = false }) {
           size={19}
           style={{ color: '#000000', marginBottom: 4, fontFamily }}
         >
-          Kindle UI Typography (Live Font Engine)
+          Default Kindle UI Font (Stock Home, Library & Menus)
         </Text>
         <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
-          Bundled Kalam TTF + native Pango font hook switches ColorShelf and Kindle UI
-          labels in 1 tap.
+          Hooks Pango & React Native text directly inside stock `KPPMainApp` and Status
+          Bar — zero custom launcher required.
         </Text>
 
         <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
@@ -814,7 +806,7 @@ export function PowerPersonalizationToolkit({ compact = false }) {
         </View>
       </View>
 
-      {/* 3. Custom Home Screen Background Picker */}
+      {/* 3. Custom Wallpaper for Stock Kindle Home Screen */}
       <View
         style={{
           width: '100%',
@@ -834,7 +826,7 @@ export function PowerPersonalizationToolkit({ compact = false }) {
           }}
         >
           <Text variant="title" size={19} style={{ color: '#000000', fontFamily }}>
-            Home Screen Wallpaper
+            Stock Kindle Home Screen Background
           </Text>
           <NativeButton
             accessibilityRole="button"
@@ -859,8 +851,8 @@ export function PowerPersonalizationToolkit({ compact = false }) {
           </NativeButton>
         </View>
         <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
-          Pick a built-in Kaleido 3 canvas or drop any `.png` / `.jpg` into
-          `/mnt/us/wallpapers/` on your Kindle.
+          Layers a custom Kaleido 3 wallpaper behind your real stock Kindle Home feed
+          (books open 100% natively). Drop any `.png`/`.jpg` into `/mnt/us/wallpapers/`.
         </Text>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
@@ -910,7 +902,7 @@ export function PowerPersonalizationToolkit({ compact = false }) {
                         size={12}
                         style={{ fontWeight: 'bold', color: '#333333', fontFamily }}
                       >
-                        Pure 300 PPI White
+                        Stock White Surface
                       </Text>
                     )}
                   </View>
@@ -1160,7 +1152,6 @@ export function PowerPersonalizationToolkit({ compact = false }) {
         </View>
       </View>
 
-      {/* 5. Master Vivid Theme Toggle (when rendered standalone in Toolkit tab) */}
       {!compact ? (
         <View
           style={{
@@ -1174,7 +1165,7 @@ export function PowerPersonalizationToolkit({ compact = false }) {
         >
           <SettingsRow
             title="Master Colorsoft Vivid UI"
-            description="High-contrast 2px Kaleido borders and zero gray washout across dialogs."
+            description="High-contrast 2px Kaleido borders and zero gray washout across stock Kindle dialogs."
             style={{ borderBottomWidth: 0, minHeight: 82, paddingVertical: 12 }}
           >
             <SettingsToggle
@@ -1185,74 +1176,6 @@ export function PowerPersonalizationToolkit({ compact = false }) {
         </View>
       ) : null}
     </View>
-  );
-}
-
-export function VividControlSheet({ visible, onClose }) {
-  const [vividEnabled] = useSetting('vividEnabled', true);
-  const [themePreset, setThemePreset] = useSetting('themePreset', 'vivid-editorial');
-  const [highlightSwatch, setHighlightSwatch] = useSetting(
-    'highlightSwatch',
-    'sunburst-amber'
-  );
-  const [uiFont] = useSetting('uiFont', 'ember');
-  const palette = resolvePalette(vividEnabled, themePreset);
-  const fontFamily = resolveUiFontFamily(uiFont);
-
-  return (
-    <BottomSheet
-      visible={visible}
-      title="Colorsoft Quick Toolkit & Vivid Studio"
-      height={760}
-      onDismiss={onClose}
-    >
-      <ScrollView
-        style={{ flex: 1, backgroundColor: '#FFFFFF' }}
-        contentContainerStyle={{ paddingBottom: 32, backgroundColor: '#FFFFFF' }}
-      >
-        <PowerPersonalizationToolkit compact />
-
-        <View
-          style={{
-            width: '100%',
-            borderWidth: 2,
-            borderColor: '#000000',
-            backgroundColor: '#FFFFFF',
-            padding: 14,
-            marginBottom: 14
-          }}
-        >
-          <Text
-            variant="title"
-            size={18}
-            style={{ color: '#000000', marginBottom: 6, fontFamily }}
-          >
-            Kaleido 3 Color Theme
-          </Text>
-          <RadioGroup
-            disabled={!vividEnabled}
-            value={themePreset}
-            onValueChange={(next) => setThemePreset(next)}
-            options={Object.values(THEME_PRESETS).map((preset) => ({
-              value: preset.id,
-              label: `${preset.label} — ${preset.subtitle}`
-            }))}
-          />
-        </View>
-
-        <HighlightPalettePicker
-          selectedSwatch={highlightSwatch}
-          onSelectSwatch={(id) => setHighlightSwatch(id)}
-          vividEnabled={vividEnabled}
-          palette={palette}
-          fontFamily={fontFamily}
-        />
-
-        <Button variant="secondary" onPress={onClose}>
-          Close Quick Toolkit
-        </Button>
-      </ScrollView>
-    </BottomSheet>
   );
 }
 
@@ -1300,30 +1223,24 @@ export function ColorsoftSettingsPage({
   NavigationRow,
   ToggleRow,
   PageContainer,
-  Separator,
-  hideBookThumbnail,
-  onToggleBookThumbnail
+  Separator
 }) {
+  const extension = useExtension();
   const [vividEnabled, setVividEnabled] = useSetting('vividEnabled', true);
   const [themePreset, setThemePreset] = useSetting('themePreset', 'vivid-editorial');
   const [highlightSwatch, setHighlightSwatch] = useSetting(
     'highlightSwatch',
     'sunburst-amber'
   );
-  const [uiFont, setUiFont] = useSetting('uiFont', 'ember');
+  const [uiFont, setUiFont] = useSetting('uiFont', 'kalam');
   const [homeBackground, setHomeBackground] = useSetting('homeBackground', 'none');
   const [restartTheme, setRestartTheme] = useSetting('restartTheme', 'editorial');
-  const [hideStorefront, setHideStorefront] = useSetting('hideStorefront', true);
-  const [gridMode, setGridMode] = useSetting('gridMode', 'compact');
-  const [boldStatusBadges, setBoldStatusBadges] = useSetting('boldStatusBadges', true);
-  const [replaceHome, setReplaceHome] = useSetting('replaceHome', false);
-  const [hideFloatingBook, setHideFloatingBook] = useSetting('hideFloatingBook', true);
   const triggerFlashRefresh = useAction('flash-refresh');
   const [flashing, setFlashing] = useState(false);
 
   const palette = resolvePalette(vividEnabled, themePreset);
   const presetOrder = ['vivid-editorial', 'high-contrast-ink', 'warm-sepia'];
-  const fontOrder = ['ember', 'kalam', 'bookerly'];
+  const fontOrder = ['kalam', 'bookerly', 'ember'];
   const bgOrder = ['none', 'bauhaus-grid', 'botanical-cream', 'kyoto-horizon'];
   const restartOrder = ['editorial', 'kyoto', 'minimal'];
 
@@ -1339,9 +1256,6 @@ export function ColorsoftSettingsPage({
   const currentRestartObj =
     RESTART_THEMES.find((item) => item.id === restartTheme) || RESTART_THEMES[0];
 
-  const effectiveHideBook =
-    hideBookThumbnail !== undefined ? hideBookThumbnail : hideFloatingBook;
-
   function handleFlash() {
     if (flashing) return;
     setFlashing(true);
@@ -1353,17 +1267,21 @@ export function ColorsoftSettingsPage({
   return (
     <PageContainer testID="settingsapp.kppmods.colorsoft-pro">
       <NavigationRow
-        widgetId="colorsoft-pro-banner"
-        title="Colorsoft Pro v1.5 · Power Toolkit & Launcher"
-        description="Kalam UI Font, Custom Home Wallpapers, Custom Restart Screen, and Nested Folder Shelf."
-        isShowNavigationIcon={false}
+        widgetId="colorsoft-pro-open-toolkit"
+        title="Open Colorsoft Power Toolkit →"
+        description="Visual picker for Default Kindle UI Font (Kalam), Stock Home Wallpapers, and Custom Restart Splash."
+        onPress={() =>
+          extension.navigate(
+            'app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_VIVID_STUDIO'
+          )
+        }
       />
       <Separator />
 
       <NavigationRow
         widgetId="colorsoft-pro-ui-font"
-        title={`UI Font: ${currentFontObj.label}`}
-        description="Tap to cycle between Amazon Ember, Kalam (Handcrafted), and Bookerly."
+        title={`Default Kindle UI Font: ${currentFontObj.label}`}
+        description="Tap to cycle Kalam (Handcrafted), Bookerly Serif, and Amazon Ember across stock Kindle UI."
         onPress={() =>
           setUiFont(fontOrder[(fontOrder.indexOf(uiFont) + 1) % fontOrder.length])
         }
@@ -1372,8 +1290,8 @@ export function ColorsoftSettingsPage({
 
       <NavigationRow
         widgetId="colorsoft-pro-home-bg"
-        title={`Home Wallpaper: ${currentBgObj.label}`}
-        description="Tap to cycle built-in Kaleido 3 wallpapers (or pick custom images in ColorShelf → Toolkit)."
+        title={`Stock Home Wallpaper: ${currentBgObj.label}`}
+        description="Tap to cycle built-in Kaleido 3 wallpapers behind stock Kindle Home (or pick /mnt/us/wallpapers in Toolkit)."
         onPress={() =>
           setHomeBackground(
             bgOrder[(bgOrder.indexOf(homeBackground) + 1) % bgOrder.length]
@@ -1384,7 +1302,7 @@ export function ColorsoftSettingsPage({
 
       <NavigationRow
         widgetId="colorsoft-pro-restart-theme"
-        title={`Restart Splash: ${currentRestartObj.label}`}
+        title={`Custom Restart Screen: ${currentRestartObj.label}`}
         description="Tap to cycle custom restart & reboot screen artwork."
         onPress={() =>
           setRestartTheme(
@@ -1397,7 +1315,7 @@ export function ColorsoftSettingsPage({
       <ToggleRow
         widgetId="colorsoft-pro-vivid-master"
         title="Colorsoft Vivid UI Overrides"
-        description="Enable flat high-contrast surfaces, crisp 2px borders, and jewel-tone accents."
+        description="Enable flat high-contrast surfaces, crisp 2px borders, and jewel-tone accents across stock dialogs."
         currentState={vividEnabled}
         onPress={() => setVividEnabled(!vividEnabled)}
       />
@@ -1429,59 +1347,6 @@ export function ColorsoftSettingsPage({
             HIGHLIGHT_SWATCHES[(idx + 1) % HIGHLIGHT_SWATCHES.length].id
           );
         }}
-      />
-      <Separator />
-
-      <ToggleRow
-        widgetId="colorsoft-pro-hide-storefront"
-        title="Hide Amazon Storefront Recommendations"
-        description="Strip upsell carousels and keep ColorShelf strictly focused on local books & comics."
-        currentState={hideStorefront}
-        onPress={() => setHideStorefront(!hideStorefront)}
-      />
-      <Separator />
-
-      <ToggleRow
-        widgetId="colorsoft-pro-hide-floating-book"
-        title="Clean Footer Bar (Hide Floating Book Cover)"
-        description="Remove the floating center thumbnail over the footer so Home, Library, and ColorShelf never overlap."
-        currentState={effectiveHideBook}
-        onPress={() =>
-          onToggleBookThumbnail
-            ? onToggleBookThumbnail(!effectiveHideBook)
-            : setHideFloatingBook(!effectiveHideBook)
-        }
-      />
-      <Separator />
-
-      <ToggleRow
-        widgetId="colorsoft-pro-replace-home"
-        title="Use ColorShelf as Stock Home Feed"
-        description="Replace the stock Home feed with storefront-free ColorShelf in addition to the ColorShelf tab."
-        currentState={replaceHome}
-        onPress={() => setReplaceHome(!replaceHome)}
-      />
-      <Separator />
-
-      <ToggleRow
-        widgetId="colorsoft-pro-gallery-grid"
-        title="Large 2× Gallery Grid (vs. 4× Shelf Grid)"
-        description={
-          gridMode === 'gallery'
-            ? 'Active: Large 2-column Gallery covers.'
-            : 'Active: Crisp 4-column Shelf cover grid.'
-        }
-        currentState={gridMode === 'gallery'}
-        onPress={() => setGridMode(gridMode === 'gallery' ? 'compact' : 'gallery')}
-      />
-      <Separator />
-
-      <ToggleRow
-        widgetId="colorsoft-pro-bold-badges"
-        title="Bold Jewel-Tone Status Badges"
-        description="Render high-contrast saturated READING, UP NEXT, and FINISHED pills on covers."
-        currentState={boldStatusBadges}
-        onPress={() => setBoldStatusBadges(!boldStatusBadges)}
       />
       <Separator />
 
