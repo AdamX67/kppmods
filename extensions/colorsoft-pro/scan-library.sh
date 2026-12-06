@@ -41,27 +41,29 @@ emit_item() {
 }
 
 # 1. Query Kindle's Content Catalog SQLite DB (/var/local/cc.db)
+#    CRITICAL: Keep exact `p_location` from cc.db (`/mnt/us/...` or `/mnt/base-us/...`)
+#    because Kindle's reader checks string equality against cc.db!
 if command -v sqlite3 >/dev/null 2>&1 && [ -r /var/local/cc.db ]; then
   sqlite3 -separator '|' /var/local/cc.db \
     "SELECT p_uuid, COALESCE(p_titles_0_nominal,''), COALESCE(p_authors_0_nominal,''), COALESCE(p_location,''), COALESCE(p_percentFinished,0), COALESCE(p_cdeKey,''), COALESCE(p_cdeType,''), COALESCE(p_mimeType,''), COALESCE(p_thumbnail,'') FROM Entries WHERE p_isArchived=0 AND p_type NOT LIKE '%Collection%' AND (p_location LIKE '/mnt/us/%' OR p_location LIKE '/mnt/base-us/%') AND p_location NOT LIKE '%.sh' AND p_location NOT LIKE '%.sdr%' ORDER BY p_lastAccess DESC LIMIT 48;" 2>/dev/null |
-  while IFS='|' read -r uuid title author loc pct cde_key cde_type mime thumb; do
-    [ -n "$loc" ] || continue
-    loc=$(printf '%s' "$loc" | sed 's#^/mnt/base-us/#/mnt/us/#')
-    [ -f "$loc" ] || continue
+  while IFS='|' read -r uuid title author raw_loc pct cde_key cde_type mime thumb; do
+    [ -n "$raw_loc" ] || continue
+    check_loc=$(printf '%s' "$raw_loc" | sed 's#^/mnt/base-us/#/mnt/us/#')
+    [ -f "$raw_loc" ] || [ -f "$check_loc" ] || continue
     if [ -z "$title" ]; then
-      base=$(basename "$loc")
+      base=$(basename "$raw_loc")
       title="${base%.*}"
     fi
     [ -n "$author" ] || author="On Your Kindle"
-    case "$loc|$mime" in
+    case "$raw_loc|$mime" in
       *.cbz*|*.cbr*|*.pdf*|*comic*|*Manga*|*manga*|*Comic*|*application/pdf*) cat="comics" ;;
       *) cat="book" ;;
     esac
     pct_int=$(printf '%s' "$pct" | awk '{printf "%d", $1 + 0}' 2>/dev/null || echo 0)
     cover_uri=""
-    thumb=$(printf '%s' "$thumb" | sed 's#^/mnt/base-us/#/mnt/us/#')
-    if [ -n "$thumb" ] && [ -f "$thumb" ]; then
-      cover_uri="file://$thumb"
+    thumb_us=$(printf '%s' "$thumb" | sed 's#^/mnt/base-us/#/mnt/us/#')
+    if [ -n "$thumb_us" ] && [ -f "$thumb_us" ]; then
+      cover_uri="file://$thumb_us"
     elif [ -n "$cde_key" ]; then
       for cand in \
         "/mnt/us/system/thumbnails/thumbnail_${cde_key}_${cde_type}_portrait.jpg" \
@@ -75,7 +77,7 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -r /var/local/cc.db ]; then
       done
     fi
     printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
-      "$uuid" "$title" "$author" "$loc" "$pct_int" "$cat" "$cover_uri" "$cde_key" "$cde_type" "$mime"
+      "$uuid" "$title" "$author" "$raw_loc" "$pct_int" "$cat" "$cover_uri" "$cde_key" "$cde_type" "$mime"
   done > /tmp/colorsoft_cc_scan.$$ 2>/dev/null || true
 
   if [ -s /tmp/colorsoft_cc_scan.$$ ]; then

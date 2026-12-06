@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "colorsoft-pro",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "title": "Colorsoft Pro",
   "description": "Kaleido 3 high-contrast ColorShelf launcher, Vivid UI Quick Settings, highlight presets, calibration strip, and firmware 5.20.3 native rendering overrides.",
   "ui": ["main.jsx"],

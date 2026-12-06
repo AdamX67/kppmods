@@ -508,61 +508,31 @@ export default function ColorShelf() {
   });
 
   function openBook(book) {
-    // 1. Real local book on the Kindle: invoke stock KPP NativeModules reader
-    //    bridge if exposed, plus open-book.sh via appmgrd / KOReader.
-    if (book.path) {
+    // 1. Real local book on the Kindle: launch strictly ONCE via open-book.sh
+    //    using the exact cc.db `asin`/`cdeType` or untouched `p_location` so
+    //    KPP never pops up "The item has been removed".
+    if (book.path && typeof extension.exec === 'function') {
       setBannerNote(`Opening “${book.title}”…`);
-      try {
-        const nm = extension.RN && extension.RN.NativeModules;
-        if (nm) {
-          const encodedFileUri = 'file://' + encodeURI(book.path);
-          if (
-            nm.KPPBookLauncherModule &&
-            typeof nm.KPPBookLauncherModule.openBook === 'function'
-          ) {
-            nm.KPPBookLauncherModule.openBook(book.path);
-            return;
+      extension
+        .exec(
+          [
+            '/bin/sh',
+            `${extension.root}/open-book.sh`,
+            book.path,
+            book.cdeKey || '',
+            book.cdeType || '',
+            book.id || ''
+          ],
+          { timeout: 8 }
+        )
+        .catch(() => {
+          try {
+            extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_LIBRARY');
+          } catch {
+            // Ignore in preview
           }
-          if (
-            nm.NavigationModule &&
-            typeof nm.NavigationModule.navigateTo === 'function'
-          ) {
-            nm.NavigationModule.navigateTo(
-              `app://com.lab126.booklet.reader/${encodedFileUri}`,
-              {
-                bookFilePath: book.path,
-                asin: book.cdeKey || undefined,
-                cdeType: book.cdeType || undefined
-              }
-            );
-          }
-        }
-      } catch {
-        // Fall through to open-book.sh via LIPC appmgrd
-      }
-
-      if (typeof extension.exec === 'function') {
-        extension
-          .exec(
-            [
-              '/bin/sh',
-              `${extension.root}/open-book.sh`,
-              book.path,
-              book.cdeKey || '',
-              book.cdeType || '',
-              book.id || ''
-            ],
-            { timeout: 8 }
-          )
-          .catch(() => {
-            try {
-              extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_LIBRARY');
-            } catch {
-              // Ignore in preview
-            }
-          });
-        return;
-      }
+        });
+      return;
     }
 
     // 2. Sample demo book (when no sideloaded books were found in /mnt/us/documents
