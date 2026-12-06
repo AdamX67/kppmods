@@ -19,16 +19,16 @@ export const THEME_PRESETS = Object.freeze({
   'vivid-editorial': {
     id: 'vivid-editorial',
     label: 'Vivid Editorial',
-    subtitle: 'Crisp white paper, navy-ink borders, jewel-tone accents',
+    subtitle: 'Crisp pure white paper, deep black ink, saturated jewel-tone pills',
     paper: '#FFFFFF',
-    surface: '#F4F7FC',
+    surface: '#FFFFFF',
     cardSurface: '#FFFFFF',
     ink: '#000000',
-    mutedInk: '#1A2438',
+    mutedInk: '#111111',
     border: '#000000',
     primaryAccent: '#0044CC',
     secondaryAccent: '#C8102E',
-    heroSurface: '#EEF3FF',
+    heroSurface: '#FFFFFF',
     heroBorder: '#0044CC'
   },
   'high-contrast-ink': {
@@ -49,16 +49,16 @@ export const THEME_PRESETS = Object.freeze({
   'warm-sepia': {
     id: 'warm-sepia',
     label: 'Warm Sepia',
-    subtitle: 'Warm cream surface (#F9F4E8) with espresso ink & amber rules',
-    paper: '#F9F4E8',
-    surface: '#F2E8D5',
-    cardSurface: '#FFFDF8',
-    ink: '#1F140A',
-    mutedInk: '#3A2614',
-    border: '#1F140A',
+    subtitle: 'Clean warm cream accents (#F6EFE2) with pure black 300 PPI ink',
+    paper: '#FBF7EE',
+    surface: '#F6EFE2',
+    cardSurface: '#FFFFFF',
+    ink: '#000000',
+    mutedInk: '#1F140A',
+    border: '#000000',
     primaryAccent: '#D97706',
     secondaryAccent: '#007A33',
-    heroSurface: '#F5EBD6',
+    heroSurface: '#FFFFFF',
     heroBorder: '#D97706'
   }
 });

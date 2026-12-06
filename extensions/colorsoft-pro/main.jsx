@@ -1,14 +1,14 @@
 import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import {
   Button,
   Divider,
   KindleProvider,
   RadioGroup,
-  ScrollView,
   SettingsRow,
   SettingsToggle,
   Text,
-  View
+  View as KindleView
 } from 'react-kindle';
 import { useAction, useExtension, useSetting } from '@kppmods/react';
 import ColorShelf from './ColorShelf';
@@ -48,131 +48,152 @@ function VividQuickStudio() {
       presentation="unified"
       fontScale={1}
     >
-      <ScrollView
-        mode="controlled"
-        style={{ flex: 1, backgroundColor: palette.paper }}
-        contentContainerStyle={{ padding: 20, backgroundColor: palette.paper }}
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            borderBottomWidth: 2,
-            borderColor: palette.border,
-            paddingBottom: 14,
-            marginBottom: 16
+      <KindleView name="colorsoft-vivid-studio-root" style={{ flex: 1 }}>
+        <ScrollView
+          style={{ flex: 1, backgroundColor: palette.paper }}
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: 92,
+            backgroundColor: palette.paper
           }}
         >
-          <View>
-            <Text variant="title" size={26} style={{ color: palette.ink }}>
-              Colorsoft Vivid UI
-            </Text>
-            <Text size={14} style={{ color: palette.mutedInk }}>
-              Quick Settings Studio · Firmware 5.20.3 (kindlehf)
-            </Text>
-          </View>
-          <Button
-            variant="secondary"
-            onPress={() =>
-              extension.navigate(
-                'app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_COLORSHELF'
-              )
-            }
-          >
-            Back to ColorShelf
-          </Button>
-        </View>
-
-        <View
-          style={{
-            borderWidth: 2,
-            borderColor: palette.border,
-            backgroundColor: palette.surface,
-            paddingHorizontal: 14,
-            marginBottom: 16
-          }}
-        >
-          <SettingsRow
-            title="Master Colorsoft Vivid UI"
-            description="Toggle high-contrast Kaleido 3 theme overrides across launcher and native dialogs."
-            style={{ borderBottomWidth: 0, minHeight: 88, paddingVertical: 14 }}
-          >
-            <SettingsToggle
-              value={vividEnabled}
-              onValueChange={(next) => setVividEnabled(next)}
-            />
-          </SettingsRow>
-        </View>
-
-        <View
-          style={{
-            borderWidth: 2,
-            borderColor: palette.border,
-            backgroundColor: palette.cardSurface,
-            padding: 14,
-            marginBottom: 16
-          }}
-        >
-          <Text
-            variant="title"
-            size={18}
-            style={{ color: palette.ink, marginBottom: 6 }}
-          >
-            Theme Preset Selector
-          </Text>
-          <RadioGroup
-            disabled={!vividEnabled}
-            value={themePreset}
-            onValueChange={(next) => setThemePreset(next)}
-            options={Object.values(THEME_PRESETS).map((preset) => ({
-              value: preset.id,
-              label: `${preset.label} — ${preset.subtitle}`
-            }))}
-          />
-        </View>
-
-        <HighlightPalettePicker
-          selectedSwatch={highlightSwatch}
-          onSelectSwatch={(id) => setHighlightSwatch(id)}
-          vividEnabled={vividEnabled}
-          palette={palette}
-        />
-
-        <View
-          style={{
-            borderWidth: 2,
-            borderColor: '#000000',
-            backgroundColor: JEWEL_TONES.amber,
-            padding: 14,
-            marginBottom: 16
-          }}
-        >
-          <Text
-            size={16}
+          <View
             style={{
-              fontWeight: 'bold',
-              color: '#FFFFFF',
-              backgroundColor: JEWEL_TONES.amber,
-              marginBottom: 8
+              width: '100%',
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderBottomWidth: 2,
+              borderColor: '#000000',
+              paddingBottom: 14,
+              marginBottom: 16
             }}
           >
-            One-Tap Residual Color Ghosting Clear
-          </Text>
-          <Button disabled={flashing} onPress={handleFlash}>
-            {flashing ? 'Flashing Full Panel…' : 'Full Screen Flash Refresh'}
-          </Button>
-        </View>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text variant="title" size={26} style={{ color: '#000000' }}>
+                Colorsoft Vivid UI
+              </Text>
+              <Text size={14} style={{ color: palette.mutedInk }}>
+                Quick Settings Studio · Firmware 5.20.3 (kindlehf)
+              </Text>
+            </View>
+            <Button
+              variant="secondary"
+              onPress={() =>
+                extension.navigate(
+                  'app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_COLORSHELF'
+                )
+              }
+            >
+              ColorShelf
+            </Button>
+          </View>
 
-        <Divider thickness={2} color={palette.border} style={{ marginBottom: 8 }} />
-        <CalibrationStrip
-          palette={palette}
-          onFlashRefresh={handleFlash}
-          flashing={flashing}
-        />
+          <View
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              paddingHorizontal: 14,
+              marginBottom: 16
+            }}
+          >
+            <SettingsRow
+              title="Master Colorsoft Vivid UI"
+              description="Toggle high-contrast Kaleido 3 theme overrides across launcher and native dialogs."
+              style={{ borderBottomWidth: 0, minHeight: 88, paddingVertical: 14 }}
+            >
+              <SettingsToggle
+                value={vividEnabled}
+                onValueChange={(next) => setVividEnabled(next)}
+              />
+            </SettingsRow>
+          </View>
 
-        <FlashRefreshOverlay />
-      </ScrollView>
+          <View
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              padding: 14,
+              marginBottom: 16
+            }}
+          >
+            <Text
+              variant="title"
+              size={18}
+              style={{ color: '#000000', marginBottom: 6 }}
+            >
+              Colorsoft Theme Preset
+            </Text>
+            <RadioGroup
+              disabled={!vividEnabled}
+              value={themePreset}
+              onValueChange={(next) => setThemePreset(next)}
+              options={Object.values(THEME_PRESETS).map((preset) => ({
+                value: preset.id,
+                label: `${preset.label} — ${preset.subtitle}`
+              }))}
+            />
+          </View>
+
+          <HighlightPalettePicker
+            selectedSwatch={highlightSwatch}
+            onSelectSwatch={(id) => setHighlightSwatch(id)}
+            vividEnabled={vividEnabled}
+            palette={palette}
+          />
+
+          <View
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: JEWEL_TONES.royalBlue,
+              padding: 14,
+              marginBottom: 16
+            }}
+          >
+            <Text
+              variant="title"
+              size={18}
+              style={{
+                color: '#FFFFFF',
+                backgroundColor: JEWEL_TONES.royalBlue,
+                marginBottom: 4
+              }}
+            >
+              Clear Residual Kaleido 3 Color Ghosting
+            </Text>
+            <Text
+              size={14}
+              style={{
+                color: '#FFFFFF',
+                backgroundColor: JEWEL_TONES.royalBlue,
+                marginBottom: 10
+              }}
+            >
+              Triggers a full-panel waveform flash refresh (`eips -f -c` + `winmgr`) to
+              purge CFA pigment remnants after comics or graphic novels.
+            </Text>
+            <Button variant="secondary" disabled={flashing} onPress={handleFlash}>
+              {flashing ? 'Refreshing Panel…' : 'Full Screen Flash Refresh'}
+            </Button>
+          </View>
+
+          <Divider thickness={2} color="#000000" style={{ marginVertical: 8 }} />
+          <CalibrationStrip
+            palette={palette}
+            onFlashRefresh={handleFlash}
+            flashing={flashing}
+          />
+
+          <FlashRefreshOverlay />
+        </ScrollView>
+      </KindleView>
     </KindleProvider>
   );
 }
@@ -182,6 +203,16 @@ export function activate(extension) {
   extension.icons.add({ id: 'vivid-on', path: 'assets/vivid-on.svg' });
   extension.icons.add({ id: 'flash-refresh', path: 'assets/flash-refresh.svg' });
   extension.icons.add({ id: 'colorshelf', path: 'assets/colorshelf.svg' });
+
+  // Hide the floating center book cover over the footer when `hideFloatingBook` is on
+  // so 3+ footer tabs (Home | Library | ColorShelf) never collide with the thumbnail!
+  function syncFloatingBookHide() {
+    extension.tabs.remove('hide-chrome.lastBook.button');
+    if (extension.settings.get('hideFloatingBook', true)) {
+      extension.tabs.hide('chrome.lastBook.button');
+    }
+  }
+  syncFloatingBookHide();
 
   // 1. Register storefront-free ColorShelf launcher tab in the main Kindle nav bar
   const colorShelfTabId = extension.tabs.add({
@@ -205,7 +236,7 @@ export function activate(extension) {
     'app://com.lab126.KPPMainApp/?view=KPP_MOD_' +
     studioTabId.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
 
-  // Sync stock Home feed replacement when `replaceHome` + `hideStorefront` are active
+  // Sync stock Home feed replacement when `replaceHome` is active
   function syncHomeReplacement() {
     extension.home.remove('colorshelf-home');
     if (extension.settings.get('replaceHome', true)) {
@@ -254,8 +285,7 @@ export function activate(extension) {
     }
   });
 
-  // 3. Quick Settings control tiles:
-  // Primary "Colorsoft Vivid UI" master toggle tile + Vivid Studio / Flash Refresh tiles
+  // 3. Quick Settings control tiles
   extension.quickSettings.add({
     id: 'vivid-ui',
     title: 'Colorsoft Vivid UI',
@@ -297,7 +327,6 @@ export function activate(extension) {
     value: () => false
   });
 
-  // Preset quick-selector slider in Quick Settings (0 = Vivid Editorial, 1 = High-Contrast Ink, 2 = Warm Sepia)
   const presetIds = ['vivid-editorial', 'high-contrast-ink', 'warm-sepia'];
   extension.sliders.add({
     id: 'vivid-preset-slider',
@@ -346,7 +375,8 @@ export function activate(extension) {
 
   extension.settings.subscribe(({ key }) => {
     if (key === 'replaceHome') syncHomeReplacement();
+    if (key === 'hideFloatingBook') syncFloatingBookHide();
   });
 
-  extension.log('Colorsoft Pro activated for firmware 5.20.3 (kindlehf)');
+  extension.log('Colorsoft Pro v1.1.0 activated for firmware 5.20.3 (kindlehf)');
 }

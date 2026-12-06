@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "colorsoft-pro",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Colorsoft Pro",
   "description": "Kaleido 3 high-contrast ColorShelf launcher, Vivid UI Quick Settings, highlight presets, calibration strip, and firmware 5.20.3 native rendering overrides.",
   "ui": ["main.jsx"],
@@ -18,7 +18,8 @@
     "hideStorefront": true,
     "gridMode": "gallery",
     "boldStatusBadges": true,
-    "replaceHome": true
+    "replaceHome": true,
+    "hideFloatingBook": true
   },
   "settingsSchema": {
     "vividEnabled": {
@@ -40,6 +41,9 @@
       "type": "boolean"
     },
     "replaceHome": {
+      "type": "boolean"
+    },
+    "hideFloatingBook": {
       "type": "boolean"
     }
   },

@@ -1,15 +1,15 @@
 import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import {
   BottomSheet,
   Button,
   Divider,
   Overlay,
   RadioGroup,
-  ScrollView,
   SettingsRow,
   SettingsToggle,
   Text,
-  View
+  View as KindleView
 } from 'react-kindle';
 import { useAction, useEvent, useSetting } from '@kppmods/react';
 import {
@@ -27,9 +27,10 @@ export function CalibrationStrip({ palette, onFlashRefresh, flashing }) {
   return (
     <View
       style={{
+        width: '100%',
         borderWidth: 2,
-        borderColor: palette.border,
-        backgroundColor: palette.cardSurface,
+        borderColor: '#000000',
+        backgroundColor: '#FFFFFF',
         padding: 16,
         marginTop: 12,
         marginBottom: 16
@@ -37,14 +38,19 @@ export function CalibrationStrip({ palette, onFlashRefresh, flashing }) {
     >
       <View
         style={{
+          width: '100%',
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
           marginBottom: 8
         }}
       >
-        <Text variant="title" size={18} style={{ color: palette.ink }}>
-          Colorsoft Calibration Strip (Kaleido 3 CFA)
+        <Text
+          variant="title"
+          size={18}
+          style={{ flex: 1, color: '#000000', marginRight: 8 }}
+        >
+          Colorsoft Calibration Strip (Kaleido 3)
         </Text>
         <Text
           variant="caption"
@@ -61,6 +67,7 @@ export function CalibrationStrip({ palette, onFlashRefresh, flashing }) {
 
       <View
         style={{
+          width: '100%',
           flexDirection: 'row',
           borderWidth: 2,
           borderColor: '#000000',
@@ -96,6 +103,7 @@ export function CalibrationStrip({ palette, onFlashRefresh, flashing }) {
 
       <View
         style={{
+          width: '100%',
           flexDirection: 'row',
           borderWidth: 2,
           borderColor: '#000000',
@@ -151,14 +159,15 @@ export function HighlightPalettePicker({
   return (
     <View
       style={{
+        width: '100%',
         borderWidth: 2,
-        borderColor: palette.border,
-        backgroundColor: palette.cardSurface,
+        borderColor: '#000000',
+        backgroundColor: '#FFFFFF',
         padding: 14,
         marginBottom: 14
       }}
     >
-      <Text variant="title" size={18} style={{ color: palette.ink, marginBottom: 4 }}>
+      <Text variant="title" size={18} style={{ color: '#000000', marginBottom: 4 }}>
         Kaleido 3 Highlight Palette Presets
       </Text>
       <Text size={14} style={{ color: palette.mutedInk, marginBottom: 12 }}>
@@ -182,12 +191,13 @@ export function HighlightPalettePicker({
                 active={false}
                 onClicked={() => onSelectSwatch(swatch.id)}
                 style={{
+                  width: '100%',
                   borderWidth: 2,
                   borderColor: isSelected ? '#000000' : swatch.border,
                   backgroundColor: vividEnabled ? swatch.fill : '#FFFFFF',
                   paddingVertical: 10,
                   paddingHorizontal: 10,
-                  alignItems: 'flex-start',
+                  alignItems: 'stretch',
                   justifyContent: 'center'
                 }}
               >
@@ -202,10 +212,13 @@ export function HighlightPalettePicker({
                 >
                   <Text
                     size={15}
+                    numberOfLines={1}
                     style={{
+                      flex: 1,
                       fontWeight: 'bold',
                       color: '#000000',
-                      backgroundColor: vividEnabled ? swatch.fill : '#FFFFFF'
+                      backgroundColor: vividEnabled ? swatch.fill : '#FFFFFF',
+                      marginRight: 6
                     }}
                   >
                     {swatch.name}
@@ -239,6 +252,7 @@ export function HighlightPalettePicker({
 
       <View
         style={{
+          width: '100%',
           marginTop: 6,
           padding: 12,
           borderWidth: 2,
@@ -290,15 +304,15 @@ export function VividControlSheet({ visible, onClose }) {
       onDismiss={onClose}
     >
       <ScrollView
-        mode="controlled"
-        style={{ flex: 1, backgroundColor: palette.paper }}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+        contentContainerStyle={{ paddingBottom: 32, backgroundColor: '#FFFFFF' }}
       >
         <View
           style={{
+            width: '100%',
             borderWidth: 2,
-            borderColor: palette.border,
-            backgroundColor: palette.surface,
+            borderColor: '#000000',
+            backgroundColor: '#FFFFFF',
             paddingHorizontal: 14,
             marginBottom: 14
           }}
@@ -317,18 +331,15 @@ export function VividControlSheet({ visible, onClose }) {
 
         <View
           style={{
+            width: '100%',
             borderWidth: 2,
-            borderColor: palette.border,
-            backgroundColor: palette.cardSurface,
+            borderColor: '#000000',
+            backgroundColor: '#FFFFFF',
             padding: 14,
             marginBottom: 14
           }}
         >
-          <Text
-            variant="title"
-            size={18}
-            style={{ color: palette.ink, marginBottom: 6 }}
-          >
+          <Text variant="title" size={18} style={{ color: '#000000', marginBottom: 6 }}>
             Theme Preset
           </Text>
           <RadioGroup
@@ -351,9 +362,10 @@ export function VividControlSheet({ visible, onClose }) {
 
         <View
           style={{
+            width: '100%',
             borderWidth: 2,
             borderColor: '#000000',
-            backgroundColor: JEWEL_TONES.amber,
+            backgroundColor: JEWEL_TONES.royalBlue,
             padding: 12,
             marginBottom: 14
           }}
@@ -363,13 +375,13 @@ export function VividControlSheet({ visible, onClose }) {
             style={{
               fontWeight: 'bold',
               color: '#FFFFFF',
-              backgroundColor: JEWEL_TONES.amber,
+              backgroundColor: JEWEL_TONES.royalBlue,
               marginBottom: 8
             }}
           >
             Kaleido 3 Ghosting Recovery
           </Text>
-          <Button disabled={flashing} onPress={handleFlash}>
+          <Button variant="secondary" disabled={flashing} onPress={handleFlash}>
             {flashing ? 'Clearing Ghosting…' : 'Full Screen Flash Refresh'}
           </Button>
         </View>
@@ -405,17 +417,19 @@ export function FlashRefreshOverlay() {
         borderColor: inverted ? '#FFFFFF' : '#000000'
       }}
     >
-      <Text
-        variant="title"
-        size={24}
-        style={{
-          color: inverted ? '#FFFFFF' : '#000000',
-          backgroundColor: inverted ? '#000000' : '#FFFFFF',
-          fontWeight: 'bold'
-        }}
-      >
-        KALEIDO 3 FULL WAVEFORM REFRESH
-      </Text>
+      <KindleView name="colorsoft-flash-banner">
+        <Text
+          variant="title"
+          size={24}
+          style={{
+            color: inverted ? '#FFFFFF' : '#000000',
+            backgroundColor: inverted ? '#000000' : '#FFFFFF',
+            fontWeight: 'bold'
+          }}
+        >
+          KALEIDO 3 FULL WAVEFORM REFRESH
+        </Text>
+      </KindleView>
     </Overlay>
   );
 }
@@ -424,7 +438,9 @@ export function ColorsoftSettingsPage({
   NavigationRow,
   ToggleRow,
   PageContainer,
-  Separator
+  Separator,
+  hideBookThumbnail,
+  onToggleBookThumbnail
 }) {
   const [vividEnabled, setVividEnabled] = useSetting('vividEnabled', true);
   const [themePreset, setThemePreset] = useSetting('themePreset', 'vivid-editorial');
@@ -436,6 +452,7 @@ export function ColorsoftSettingsPage({
   const [gridMode, setGridMode] = useSetting('gridMode', 'gallery');
   const [boldStatusBadges, setBoldStatusBadges] = useSetting('boldStatusBadges', true);
   const [replaceHome, setReplaceHome] = useSetting('replaceHome', true);
+  const [hideFloatingBook, setHideFloatingBook] = useSetting('hideFloatingBook', true);
   const triggerFlashRefresh = useAction('flash-refresh');
   const [flashing, setFlashing] = useState(false);
 
@@ -446,6 +463,9 @@ export function ColorsoftSettingsPage({
   const currentSwatchObj =
     HIGHLIGHT_SWATCHES.find((item) => item.id === highlightSwatch) ||
     HIGHLIGHT_SWATCHES[0];
+
+  const effectiveHideBook =
+    hideBookThumbnail !== undefined ? hideBookThumbnail : hideFloatingBook;
 
   function cyclePreset() {
     const nextIndex = (presetOrder.indexOf(themePreset) + 1) % presetOrder.length;
@@ -511,6 +531,19 @@ export function ColorsoftSettingsPage({
         description="Strip upsell carousels and keep ColorShelf strictly focused on local books & comics."
         currentState={hideStorefront}
         onPress={() => setHideStorefront(!hideStorefront)}
+      />
+      <Separator />
+
+      <ToggleRow
+        widgetId="colorsoft-pro-hide-floating-book"
+        title="Clean Footer Bar (Hide Floating Book Cover)"
+        description="Remove the floating center thumbnail over the footer so Home, Library, and ColorShelf never overlap."
+        currentState={effectiveHideBook}
+        onPress={() =>
+          onToggleBookThumbnail
+            ? onToggleBookThumbnail(!effectiveHideBook)
+            : setHideFloatingBook(!effectiveHideBook)
+        }
       />
       <Separator />
 

@@ -469,7 +469,7 @@ def main() -> None:
     mirror_dir = ROOT / "releases" / "colorsoft-pro"
     if mirror_dir.exists():
         shutil.rmtree(mirror_dir)
-    shutil.copytree(dist_dir, mirror_dir)
+    shutil.copytree(dist_dir, mirror_dir, ignore=shutil.ignore_patterns("*.bundle.js"))
 
     for item in sorted(dist_dir.iterdir()):
         print(f"{item.name:52s} {item.stat().st_size:>9d} bytes")
