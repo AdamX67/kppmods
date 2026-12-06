@@ -53,36 +53,44 @@ function installDefaultKindleUiEnhancer(extension) {
   const { React, RN } = extension;
   if (!React || !RN) return;
 
-  // 1. Global React.createElement font enhancer for stock RN.Text
+  // 1. Safe React.createElement font enhancer for stock RN.Text
   if (!React.__colorsoftFontPatched) {
     const origCreateElement = React.createElement;
     const NativeText = RN.Text;
     React.__colorsoftFontPatched = true;
-    React.createElement = function colorsoftCreateElement(type, props, ...children) {
-      const activeFont = extension.settings.get('uiFont', 'kalam');
-      const family = resolveUiFontFamily(activeFont);
-      if (family && (type === NativeText || type === 'RCTText' || type === 'Text')) {
-        const prevStyle = props && props.style;
-        let skip = false;
-        if (prevStyle) {
-          const flat =
-            RN.StyleSheet && typeof RN.StyleSheet.flatten === 'function'
-              ? RN.StyleSheet.flatten(prevStyle)
-              : prevStyle;
-          if (flat && isSymbolFont(flat.fontFamily)) {
-            skip = true;
+    React.createElement = function colorsoftCreateElement(type, props) {
+      try {
+        const activeFont = extension.settings.get('uiFont', 'kalam');
+        const family = resolveUiFontFamily(activeFont);
+        if (family && NativeText && type === NativeText) {
+          const prevStyle = props && props.style;
+          let skip = false;
+          if (prevStyle) {
+            const flat =
+              RN.StyleSheet && typeof RN.StyleSheet.flatten === 'function'
+                ? RN.StyleSheet.flatten(prevStyle)
+                : prevStyle;
+            if (flat && isSymbolFont(flat.fontFamily)) {
+              skip = true;
+            }
+          }
+          if (!skip) {
+            const nextProps = Object.assign({}, props || {}, {
+              style: prevStyle
+                ? [prevStyle, { fontFamily: family }]
+                : { fontFamily: family }
+            });
+            const args = [type, nextProps];
+            for (let i = 2; i < arguments.length; i += 1) {
+              args.push(arguments[i]);
+            }
+            return origCreateElement.apply(this, args);
           }
         }
-        if (!skip) {
-          const nextProps = Object.assign({}, props || {}, {
-            style: prevStyle
-              ? [prevStyle, { fontFamily: family }]
-              : { fontFamily: family }
-          });
-          return origCreateElement.call(this, type, nextProps, ...children);
-        }
+      } catch {
+        // Always fall through cleanly to stock React.createElement
       }
-      return origCreateElement.call(this, type, props, ...children);
+      return origCreateElement.apply(this, arguments);
     };
 
     extension.onDispose(() => {
@@ -95,9 +103,8 @@ function installDefaultKindleUiEnhancer(extension) {
   //    Never replaces stock Home — calls `origRenderHomeFeed` directly so stock book
   //    covers, Library, and Whispersync work 100% natively!
   try {
-    const hostGlobal = typeof globalThis !== 'undefined' ? globalThis : window;
-    if (hostGlobal.KPPMods && typeof hostGlobal.KPPMods.stock === 'function') {
-      const viewsMod = hostGlobal.KPPMods.stock(
+    if (typeof extension.module === 'function') {
+      const viewsMod = extension.module(
         'views',
         (m) => m && m.KPPViews && m.KPPViews.KPP_HOME
       );
@@ -108,8 +115,8 @@ function installDefaultKindleUiEnhancer(extension) {
       if (proto && typeof proto.renderHomeFeed === 'function' && !proto.__colorsoftBg) {
         const origRenderHomeFeed = proto.renderHomeFeed;
         proto.__colorsoftBg = true;
-        proto.renderHomeFeed = function colorsoftStockHomeFeed(...args) {
-          const stockFeed = origRenderHomeFeed.apply(this, args);
+        proto.renderHomeFeed = function colorsoftStockHomeFeed() {
+          const stockFeed = origRenderHomeFeed.apply(this, arguments);
           const bgId = extension.settings.get('homeBackground', 'none');
           const uri = resolveWallpaperUri(extension, bgId);
           if (!uri || !RN.Image || !RN.View) return stockFeed;
@@ -320,14 +327,17 @@ export function activate(extension) {
     'app://com.lab126.KPPMainApp/?view=KPP_MOD_' +
     studioTabId.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
 
-  // 1-Tap Status Bar icon right next to Wi-Fi & Battery for instant access anywhere!
+  // 1-Tap Status Bar icon right next to Wi-Fi & Battery (only when org.kppmods.statusbar is installed)
   try {
-    extension.status.add({
-      id: 'toolkit-status',
-      title: 'Colorsoft Toolkit',
-      icon: 'colorsoft-pro:toolkit',
-      uri: studioRoute
-    });
+    const installedIds = (extension.packages() || []).map((p) => p.id);
+    if (installedIds.indexOf('org.kppmods.statusbar') >= 0) {
+      extension.status.add({
+        id: 'toolkit-status',
+        title: 'Colorsoft Toolkit',
+        icon: 'colorsoft-pro:toolkit',
+        uri: studioRoute
+      });
+    }
   } catch {
     // Safe if org.kppmods.statusbar is not active
   }
@@ -479,6 +489,6 @@ export function activate(extension) {
   });
 
   extension.log(
-    'Colorsoft Pro v1.6.1 activated (stock Kindle UI Kalam font + wallpaper + custom restart)'
+    'Colorsoft Pro v1.6.2 activated (stock Kindle UI Kalam font + wallpaper + custom restart)'
   );
 }

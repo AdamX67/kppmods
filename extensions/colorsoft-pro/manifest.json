@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "id": "colorsoft-pro",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "title": "Colorsoft Pro",
-  "description": "Default Kindle UI Personalization Toolkit: system-wide Kalam UI font across stock Home, Library & Status Bar, custom stock Home wallpapers, custom Kaleido 3 restart splash, and Vivid UI overrides.",
+  "description": "Default Kindle UI Personalization Toolkit: system-wide Kalam UI font across stock Home & Library, custom stock Home wallpapers, custom Kaleido 3 restart splash, and Vivid UI overrides.",
   "ui": ["main.jsx"],
   "needs": ["ui-host", "mod-manager"],
   "options": {
@@ -68,18 +68,12 @@
     }
   ],
   "native": {
-    "kppmainapp": ["lib/libkppmods-colorsoft-pro.so"],
-    "statusbar": ["lib/libkppmods-colorsoft-pro.so"]
+    "kppmainapp": ["lib/libkppmods-colorsoft-pro.so"]
   },
   "modules": [
     {
       "id": "colorsoft-vivid",
       "process": "kppmainapp",
-      "path": "lib/libkppmods-colorsoft-pro.so"
-    },
-    {
-      "id": "colorsoft-statusbar-font",
-      "process": "statusbar",
       "path": "lib/libkppmods-colorsoft-pro.so"
     }
   ]
