@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "id": "colorsoft-pro",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "title": "Colorsoft Pro",
-  "description": "Kaleido 3 high-contrast ColorShelf launcher, Vivid UI Quick Settings, highlight presets, calibration strip, and firmware 5.20.3 native rendering overrides.",
+  "description": "Colorsoft Power Toolkit & ColorShelf Launcher: 1-tap Kalam UI font engine, custom Home screen wallpapers, customized Kaleido 3 restart screen, nested folder collections, and 5.20.3 native hooks.",
   "ui": ["main.jsx"],
   "needs": ["ui-host", "mod-manager"],
   "options": {
@@ -15,6 +15,10 @@
     "vividEnabled": true,
     "themePreset": "vivid-editorial",
     "highlightSwatch": "sunburst-amber",
+    "uiFont": "ember",
+    "homeBackground": "none",
+    "restartTheme": "editorial",
+    "restartQuote": "“Every page in full Kaleido 3 color.”",
     "hideStorefront": true,
     "gridMode": "compact",
     "boldStatusBadges": true,
@@ -29,6 +33,18 @@
       "type": "string"
     },
     "highlightSwatch": {
+      "type": "string"
+    },
+    "uiFont": {
+      "type": "string"
+    },
+    "homeBackground": {
+      "type": "string"
+    },
+    "restartTheme": {
+      "type": "string"
+    },
+    "restartQuote": {
       "type": "string"
     },
     "hideStorefront": {
@@ -62,6 +78,16 @@
       ],
       "user": "framework",
       "timeout": 10
+    },
+    "open-toolkit": {
+      "argv": [
+        "/usr/bin/lipc-set-prop",
+        "com.lab126.appmgrd",
+        "start",
+        "app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_VIVID_STUDIO"
+      ],
+      "user": "framework",
+      "timeout": 10
     }
   },
   "apps": [
@@ -70,6 +96,12 @@
       "title": "ColorShelf",
       "icon": "assets/colorshelf.svg",
       "action": "open-colorshelf"
+    },
+    {
+      "id": "colorsoft-toolkit",
+      "title": "Colorsoft Toolkit",
+      "icon": "assets/toolkit.svg",
+      "action": "open-toolkit"
     }
   ],
   "native": {

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1080" viewBox="0 0 800 1080" fill="none">
+  <rect width="800" height="1080" fill="#FFFFFF"/>
+  <!-- Architectural Dot & Drafting Grid -->
+  <g stroke="#B8DCFF" stroke-width="2">
+    <line x1="0" y1="90" x2="800" y2="90"/>
+    <line x1="0" y1="210" x2="800" y2="210"/>
+    <line x1="0" y1="330" x2="800" y2="330"/>
+    <line x1="0" y1="450" x2="800" y2="450"/>
+    <line x1="0" y1="570" x2="800" y2="570"/>
+    <line x1="0" y1="690" x2="800" y2="690"/>
+    <line x1="0" y1="810" x2="800" y2="810"/>
+    <line x1="0" y1="930" x2="800" y2="930"/>
+    <line x1="100" y1="0" x2="100" y2="1080"/>
+    <line x1="250" y1="0" x2="250" y2="1080"/>
+    <line x1="400" y1="0" x2="400" y2="1080"/>
+    <line x1="550" y1="0" x2="550" y2="1080"/>
+    <line x1="700" y1="0" x2="700" y2="1080"/>
+  </g>
+  <!-- Top & Bottom Bauhaus Jewel-Tone Corner Accents -->
+  <polygon points="0,0 130,0 0,130" fill="#0044CC"/>
+  <polygon points="800,0 710,0 800,90" fill="#FFE066"/>
+  <polygon points="800,1080 650,1080 800,930" fill="#C8102E"/>
+  <rect x="12" y="12" width="776" height="1056" stroke="#0044CC" stroke-width="3" fill="none"/>
+</svg>

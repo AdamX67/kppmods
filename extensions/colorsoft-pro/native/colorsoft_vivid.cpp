@@ -1,16 +1,17 @@
-// Safe Firmware 5.20.3 (kindlehf / armhf) native rendering & theme overrides
-// for Kindle Colorsoft (Kaleido 3).
+// Safe Firmware 5.20.3 (kindlehf / armhf) native rendering, UI font (Kalam /
+// Bookerly / Ember), and Kaleido 3 theme overrides for Kindle Colorsoft.
 //
 // Design guarantees:
 // 1. Every dlsym() lookup is null-checked before invocation and falls back
 //    cleanly if firmware 5.20.3 moves, renames, or omits any symbol.
 // 2. Process identity is checked via /proc/self/exe so Upstart child shells
 //    inheriting LD_PRELOAD are untouched.
-// 3. No STL exceptions or new libstdc++ symbols are required across ABI
-//    boundaries, avoiding GLIBCXX version mismatches on kindlehf.
-// 4. Washed-out mid-gray dividers/borders and translucent gray modal scrims
-//    are quantized to crisp high-contrast ink or opaque surfaces to eliminate
-//    Kaleido 3 CFA subpixel ghosting.
+// 3. No STL exceptions, thread_local, or function-local C++ static guards are
+//    used, avoiding GLIBCXX / __cxa_guard version mismatches on kindlehf.
+// 4. Bundled Kalam TTF fonts are registered in-process via Fontconfig
+//    (FcConfigAppFontAddDir) and applied system-wide via Pango hooks
+//    (pango_font_description_set_family) whenever uiFont == "kalam" (or
+//    "bookerly").
 
 #include <atomic>
 #include <cerrno>
@@ -46,9 +47,21 @@ enum class ThemePreset : int {
     WarmSepia = 2,
 };
 
+enum class UiFontMode : int {
+    StockEmber = 0,
+    Kalam = 1,
+    Bookerly = 2,
+};
+
+std::atomic<int> g_inKppCached{-1};
 std::atomic<bool> g_pluginActive{false};
 std::atomic<bool> g_vividEnabled{true};
 std::atomic<int> g_themePreset{static_cast<int>(ThemePreset::VividEditorial)};
+std::atomic<int> g_uiFontMode{static_cast<int>(UiFontMode::StockEmber)};
+
+char g_configPath[512] = {0};
+char g_packageRoot[512] = {0};
+std::atomic<unsigned> g_configPollCounter{0};
 
 using CairoSetSourceRgbaFn = void (*)(void *, double, double, double, double);
 using CairoSetSourceRgbFn = void (*)(void *, double, double, double);
@@ -57,16 +70,21 @@ using GdkCairoSetSourceColorFn = void (*)(void *, const GdkColor *);
 using GtkRcParseStringFn = void (*)(const char *);
 using LipcGetStringPropertyFn = LIPCcode (*)(LIPC *, const char *, const char *,
                                              char **);
+using FcConfigGetCurrentFn = void *(*)();
+using FcConfigAppFontAddDirFn = int (*)(void *, const unsigned char *);
+using PangoFontDescSetFamilyFn = void (*)(void *, const char *);
+using PangoFontDescSetFamilyStaticFn = void (*)(void *, const char *);
 
 CairoSetSourceRgbaFn g_realCairoRgba = nullptr;
 CairoSetSourceRgbFn g_realCairoRgb = nullptr;
 GdkCairoSetSourceRgbaFn g_realGdkRgba = nullptr;
 GdkCairoSetSourceColorFn g_realGdkColor = nullptr;
 LipcGetStringPropertyFn g_realLipcGetString = nullptr;
+PangoFontDescSetFamilyFn g_realPangoSetFamily = nullptr;
+PangoFontDescSetFamilyStaticFn g_realPangoSetFamilyStatic = nullptr;
 
 bool inKppProcess() noexcept {
-    static std::atomic<int> cached{-1};
-    const int state = cached.load(std::memory_order_relaxed);
+    const int state = g_inKppCached.load(std::memory_order_relaxed);
     if (state >= 0) {
         return state == 1;
     }
@@ -82,7 +100,7 @@ bool inKppProcess() noexcept {
                   std::strcmp(base, "KPPMainAppV2") == 0 ||
                   std::strcmp(base, "KPPMainAppV1") == 0;
     }
-    cached.store(matched ? 1 : 0, std::memory_order_relaxed);
+    g_inKppCached.store(matched ? 1 : 0, std::memory_order_relaxed);
     return matched;
 }
 
@@ -137,12 +155,33 @@ ThemePreset parseThemePreset(const char *haystack) noexcept {
     return ThemePreset::VividEditorial;
 }
 
-void loadSettingsFromConfig(const char *configPath, const kppmod_api_v2 *api,
-                            const kppmod_context_v2 *context) noexcept {
-    if (!configPath || !*configPath) {
+UiFontMode parseUiFontMode(const char *haystack) noexcept {
+    const char *found = std::strstr(haystack, "\"uiFont\"");
+    if (!found) {
+        return UiFontMode::StockEmber;
+    }
+    const char *colon = std::strchr(found, ':');
+    if (!colon) {
+        return UiFontMode::StockEmber;
+    }
+    while (*colon == ':' || *colon == ' ' || *colon == '\t' || *colon == '\n' ||
+           *colon == '\r') {
+        ++colon;
+    }
+    if (std::strncmp(colon, "\"kalam\"", 7) == 0) {
+        return UiFontMode::Kalam;
+    }
+    if (std::strncmp(colon, "\"bookerly\"", 10) == 0) {
+        return UiFontMode::Bookerly;
+    }
+    return UiFontMode::StockEmber;
+}
+
+void reloadSettingsFile(const char *path) noexcept {
+    if (!path || !*path) {
         return;
     }
-    FILE *file = std::fopen(configPath, "rb");
+    FILE *file = std::fopen(path, "rb");
     if (!file) {
         return;
     }
@@ -155,17 +194,92 @@ void loadSettingsFromConfig(const char *configPath, const kppmod_api_v2 *api,
     const char *scope = section ? section : buffer;
     const bool enabled = containsJsonBooleanTrue(scope, "\"vividEnabled\"");
     const ThemePreset preset = parseThemePreset(scope);
+    const UiFontMode fontMode = parseUiFontMode(scope);
 
     g_vividEnabled.store(enabled, std::memory_order_relaxed);
     g_themePreset.store(static_cast<int>(preset), std::memory_order_relaxed);
+    g_uiFontMode.store(static_cast<int>(fontMode), std::memory_order_relaxed);
+}
 
-    if (api && api->log && context) {
-        char message[160];
-        std::snprintf(message, sizeof(message),
-                      "5.20.3 config loaded (vividEnabled=%s, preset=%d)",
-                      enabled ? "true" : "false", static_cast<int>(preset));
-        api->log(context, LOG_INFO, message);
+void maybePollLiveSettings() noexcept {
+    const unsigned tick = g_configPollCounter.fetch_add(1, std::memory_order_relaxed);
+    if ((tick & 0xFFu) != 0u) {
+        return;
     }
+    // Check live user settings file first so toggling Kalam font in the UI
+    // takes effect immediately on the very next Pango layout pass!
+    if (access("/mnt/us/.eink-sdk/var/lib/kppmods/settings/colorsoft-pro.json", R_OK) ==
+        0) {
+        reloadSettingsFile(
+            "/mnt/us/.eink-sdk/var/lib/kppmods/settings/colorsoft-pro.json");
+    } else if (g_configPath[0] != '\0') {
+        reloadSettingsFile(g_configPath);
+    }
+}
+
+void registerBundledFonts(const char *pkgRoot, const kppmod_api_v2 *api,
+                          const kppmod_context_v2 *context) noexcept {
+    const auto getCurrent = resolveDefault<FcConfigGetCurrentFn>("FcConfigGetCurrent");
+    const auto addDir =
+        resolveDefault<FcConfigAppFontAddDirFn>("FcConfigAppFontAddDir");
+    if (!getCurrent || !addDir) {
+        if (api && api->log && context) {
+            api->log(context, LOG_INFO,
+                     "Fontconfig symbols not yet mapped; relying on /mnt/us/fonts "
+                     "or lazy Pango load");
+        }
+        return;
+    }
+    void *fc = getCurrent();
+    if (!fc) {
+        return;
+    }
+    char fontDir[640];
+    if (pkgRoot && *pkgRoot) {
+        std::snprintf(fontDir, sizeof(fontDir), "%s/assets/fonts", pkgRoot);
+        addDir(fc, reinterpret_cast<const unsigned char *>(fontDir));
+    }
+    addDir(fc, reinterpret_cast<const unsigned char *>(
+                   "/var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/"
+                   "assets/fonts"));
+    addDir(fc, reinterpret_cast<const unsigned char *>("/mnt/us/fonts"));
+    if (api && api->log && context) {
+        api->log(context, LOG_INFO,
+                 "Registered bundled Kalam TTF font directory with Fontconfig");
+    }
+}
+
+bool shouldPreserveIconFont(const char *family) noexcept {
+    if (!family || !*family) {
+        return true;
+    }
+    // Never remap Kindle's private icon / symbol / monospace glyph fonts!
+    if (std::strstr(family, "Symbol") || std::strstr(family, "symbol") ||
+        std::strstr(family, "Icon") || std::strstr(family, "icon") ||
+        std::strstr(family, "Mono") || std::strstr(family, "mono") ||
+        std::strstr(family, "Code") || std::strstr(family, "Math")) {
+        return true;
+    }
+    return false;
+}
+
+const char *remapUiFontFamily(const char *family) noexcept {
+    if (!g_pluginActive.load(std::memory_order_relaxed)) {
+        return family;
+    }
+    maybePollLiveSettings();
+    const auto mode =
+        static_cast<UiFontMode>(g_uiFontMode.load(std::memory_order_relaxed));
+    if (mode == UiFontMode::StockEmber || shouldPreserveIconFont(family)) {
+        return family;
+    }
+    if (mode == UiFontMode::Kalam) {
+        return "Kalam";
+    }
+    if (mode == UiFontMode::Bookerly) {
+        return "Bookerly";
+    }
+    return family;
 }
 
 bool readFirmwareVersion(char *out, size_t outSize) noexcept {
@@ -196,23 +310,22 @@ bool isNeutralGray(double r, double g, double b) noexcept {
 }
 
 void remapKaleidoSurface(double &r, double &g, double &b, double &a) noexcept {
-    if (!g_pluginActive.load(std::memory_order_relaxed) ||
-        !g_vividEnabled.load(std::memory_order_relaxed)) {
+    if (!g_pluginActive.load(std::memory_order_relaxed)) {
+        return;
+    }
+    maybePollLiveSettings();
+    if (!g_vividEnabled.load(std::memory_order_relaxed)) {
         return;
     }
 
     const auto preset =
         static_cast<ThemePreset>(g_themePreset.load(std::memory_order_relaxed));
 
-    // 1. Translucent gray overlays & modal scrims (0.08 <= alpha <= 0.92):
-    // Translucent mid-gray washes trigger muddy CFA dithering and ghosting on
-    // Kaleido 3. Snap light washes to crisp opaque paper/sepia surfaces and
-    // dark scrims to clean high-contrast framing.
     if (a > 0.05 && a < 0.94 && isNeutralGray(r, g, b)) {
         const double luma = 0.299 * r + 0.587 * g + 0.114 * b;
         if (luma >= 0.45) {
             if (preset == ThemePreset::WarmSepia) {
-                r = 0.976; // #F9F4E8
+                r = 0.976;
                 g = 0.957;
                 b = 0.910;
             } else {
@@ -223,7 +336,6 @@ void remapKaleidoSurface(double &r, double &g, double &b, double &a) noexcept {
             a = 1.0;
             return;
         }
-        // Dark modal backdrop: avoid muddy 35% gray haze over color book covers.
         r = 0.0;
         g = 0.0;
         b = 0.0;
@@ -231,24 +343,18 @@ void remapKaleidoSurface(double &r, double &g, double &b, double &a) noexcept {
         return;
     }
 
-    // 2. Opaque washed-out system dividers, borders, and header rules:
-    // Stock KPP uses #AAAAAA (0.667), #CCCCCC (0.800), #DDDDDD (0.867),
-    // and #707070 (0.439) for separators and dialog borders.
     if (a >= 0.94 && isNeutralGray(r, g, b)) {
         const double luma = 0.299 * r + 0.587 * g + 0.114 * b;
         if (luma >= 0.22 && luma <= 0.88) {
             if (preset == ThemePreset::VividEditorial) {
-                // Crisp deep navy-ink divider (#0B1F44) for editorial clarity.
                 r = 0.043;
                 g = 0.122;
                 b = 0.267;
             } else if (preset == ThemePreset::WarmSepia) {
-                // Deep espresso ink (#261A0D) on warm paper.
                 r = 0.149;
                 g = 0.102;
                 b = 0.051;
             } else {
-                // Pure black (#000000) for High-Contrast Ink.
                 r = 0.0;
                 g = 0.0;
                 b = 0.0;
@@ -267,16 +373,8 @@ void remapKaleidoSurface(double &r, double &g, double &b, double &a) noexcept {
 
 void applyOptionalGtkTheme(const kppmod_api_v2 *api,
                            const kppmod_context_v2 *context) noexcept {
-    // Stock dialogs/menus backed by GTK2 in KPP/Juno environments expose
-    // gtk_rc_parse_string only when libgtk-x11-2.0 is already mapped. Never
-    // dlopen GTK into a process that didn't load it; probe RTLD_DEFAULT safely.
     const auto parseRc = resolveDefault<GtkRcParseStringFn>("gtk_rc_parse_string");
     if (!parseRc) {
-        if (api && api->log && context) {
-            api->log(context, LOG_INFO,
-                     "gtk_rc_parse_string not mapped in KPPMainApp on 5.20.3; "
-                     "using Cairo/GDK interposers only");
-        }
         return;
     }
     static constexpr const char *kHighContrastRc =
@@ -300,6 +398,40 @@ void applyOptionalGtkTheme(const kppmod_api_v2 *api,
 }
 
 } // namespace
+
+extern "C" __attribute__((visibility("default"))) void
+pango_font_description_set_family(void *desc, const char *family) {
+    PangoFontDescSetFamilyFn real = g_realPangoSetFamily;
+    if (!real) {
+        real =
+            resolveNext<PangoFontDescSetFamilyFn>("pango_font_description_set_family");
+        g_realPangoSetFamily = real;
+    }
+    if (!real || !desc) {
+        return;
+    }
+    if (inKppProcess() && family) {
+        family = remapUiFontFamily(family);
+    }
+    real(desc, family);
+}
+
+extern "C" __attribute__((visibility("default"))) void
+pango_font_description_set_family_static(void *desc, const char *family) {
+    PangoFontDescSetFamilyStaticFn real = g_realPangoSetFamilyStatic;
+    if (!real) {
+        real = resolveNext<PangoFontDescSetFamilyStaticFn>(
+            "pango_font_description_set_family_static");
+        g_realPangoSetFamilyStatic = real;
+    }
+    if (!real || !desc) {
+        return;
+    }
+    if (inKppProcess() && family) {
+        family = remapUiFontFamily(family);
+    }
+    real(desc, family);
+}
 
 extern "C" __attribute__((visibility("default"))) void
 cairo_set_source_rgba(void *cr, double red, double green, double blue, double alpha) {
@@ -408,26 +540,31 @@ kppmod_init_v2(const kppmod_api_v2 *api, const kppmod_context_v2 *context) {
         return 0;
     }
 
+    if (context->config) {
+        std::snprintf(g_configPath, sizeof(g_configPath), "%s", context->config);
+    }
+    if (context->root) {
+        std::snprintf(g_packageRoot, sizeof(g_packageRoot), "%s", context->root);
+    }
+
     char firmwareBanner[128];
     if (readFirmwareVersion(firmwareBanner, sizeof(firmwareBanner))) {
         char message[192];
         std::snprintf(message, sizeof(message),
                       "Colorsoft Pro initializing on firmware: %s", firmwareBanner);
         api->log(context, LOG_INFO, message);
-    } else {
-        api->log(context, LOG_INFO,
-                 "Colorsoft Pro initializing (target firmware 5.20.3 kindlehf)");
     }
 
-    // Resolve optional stock rendering symbols with strict null guards.
-    // On firmware 5.20.3 some symbols may live in lazily loaded libraries or
-    // differ across KPP builds: missing symbols never abort KPPMainApp.
     g_realCairoRgba = resolveNext<CairoSetSourceRgbaFn>("cairo_set_source_rgba");
     g_realCairoRgb = resolveNext<CairoSetSourceRgbFn>("cairo_set_source_rgb");
     g_realGdkRgba = resolveNext<GdkCairoSetSourceRgbaFn>("gdk_cairo_set_source_rgba");
     g_realGdkColor =
         resolveNext<GdkCairoSetSourceColorFn>("gdk_cairo_set_source_color");
     g_realLipcGetString = resolveNext<LipcGetStringPropertyFn>("LipcGetStringProperty");
+    g_realPangoSetFamily =
+        resolveNext<PangoFontDescSetFamilyFn>("pango_font_description_set_family");
+    g_realPangoSetFamilyStatic = resolveNext<PangoFontDescSetFamilyStaticFn>(
+        "pango_font_description_set_family_static");
 
     unsigned resolvedCount = 0;
     struct HookCandidate {
@@ -449,39 +586,37 @@ kppmod_init_v2(const kppmod_api_v2 *api, const kppmod_context_v2 *context) {
         {"colorsoft.gdk.color", "gdk_cairo_set_source_color",
          reinterpret_cast<const void *>(&gdk_cairo_set_source_color),
          g_realGdkColor != nullptr},
+        {"colorsoft.pango.family", "pango_font_description_set_family",
+         reinterpret_cast<const void *>(&pango_font_description_set_family),
+         g_realPangoSetFamily != nullptr},
+        {"colorsoft.pango.family_static", "pango_font_description_set_family_static",
+         reinterpret_cast<const void *>(&pango_font_description_set_family_static),
+         g_realPangoSetFamilyStatic != nullptr},
     };
 
     for (const auto &hook : hooks) {
         if (!hook.present) {
-            char msg[160];
-            std::snprintf(msg, sizeof(msg),
-                          "Optional symbol %s not yet mapped on 5.20.3; lazy "
-                          "fallback guard active",
-                          hook.symbolName);
-            api->log(context, LOG_INFO, msg);
             continue;
         }
-        const int claimStatus =
-            api->claim_hook(context, hook.claimName, hook.interposer);
-        if (claimStatus != 0) {
-            char msg[160];
-            std::snprintf(msg, sizeof(msg),
-                          "Hook %s already claimed (status %d); skipping safely",
-                          hook.claimName, claimStatus);
-            api->log(context, LOG_WARNING, msg);
-            continue;
+        if (api->claim_hook(context, hook.claimName, hook.interposer) == 0) {
+            ++resolvedCount;
         }
-        ++resolvedCount;
     }
 
-    loadSettingsFromConfig(context->config, api, context);
+    registerBundledFonts(g_packageRoot, api, context);
+    if (access("/mnt/us/.eink-sdk/var/lib/kppmods/settings/colorsoft-pro.json", R_OK) ==
+        0) {
+        reloadSettingsFile(
+            "/mnt/us/.eink-sdk/var/lib/kppmods/settings/colorsoft-pro.json");
+    } else {
+        reloadSettingsFile(g_configPath);
+    }
     applyOptionalGtkTheme(api, context);
     g_pluginActive.store(true, std::memory_order_release);
 
     char summary[160];
     std::snprintf(summary, sizeof(summary),
-                  "Colorsoft Pro 5.20.3 native rendering layer active (%u/%u "
-                  "immediate symbol hooks bound)",
+                  "Colorsoft Pro v1.5.0 native layer active (%u/%u hooks bound)",
                   resolvedCount,
                   static_cast<unsigned>(sizeof(hooks) / sizeof(hooks[0])));
     api->log(context, LOG_INFO, summary);

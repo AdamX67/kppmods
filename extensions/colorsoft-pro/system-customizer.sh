@@ -1,0 +1,129 @@
+#!/bin/sh
+# Colorsoft Power Toolkit helper:
+#   scan-wallpapers           -> JSON array of user wallpapers in /mnt/us/wallpapers & /mnt/us/colorsoft-wallpapers
+#   install-fonts             -> Copies bundled Kalam-Regular.ttf & Kalam-Bold.ttf to /mnt/us/fonts and runs fc-cache
+#   restart-ui [theme] [font] -> Draws customized Kaleido 3 restart screen via eips & restarts KPP UI cleanly
+#   reboot-device [theme]     -> Draws customized Kaleido 3 reboot screen via eips & reboots Kindle
+
+cmd="${1:-scan-wallpapers}"
+theme="${2:-editorial}"
+pkg_root="${KPPMOD_PACKAGE_ROOT:-/var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro}"
+
+esc() {
+  printf '%s' "$1" | tr '\r\n\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+draw_restart_banner() {
+  mode_label="$1"
+  style_id="$2"
+
+  if command -v eips >/dev/null 2>&1; then
+    # Full screen flash clear so zero ghosting remains during restart
+    eips -c >/dev/null 2>&1 || true
+    eips -f -c >/dev/null 2>&1 || true
+
+    # Custom user splash PNG override if dropped in /mnt/us/wallpapers/restart.png
+    for splash in \
+      "/mnt/us/wallpapers/restart.png" \
+      "/mnt/us/colorsoft-wallpapers/restart.png"
+    do
+      if [ -f "$splash" ]; then
+        eips -g "$splash" >/dev/null 2>&1 && return 0
+      fi
+    done
+
+    case "$style_id" in
+      kyoto|cyber)
+        eips 6 8  "========================================" >/dev/null 2>&1 || true
+        eips 6 10 "      KINDLE COLORSOFT  //  KYOTO       " >/dev/null 2>&1 || true
+        eips 6 12 "========================================" >/dev/null 2>&1 || true
+        eips 6 16 "   ${mode_label}" >/dev/null 2>&1 || true
+        eips 6 19 "   Kaleido 3 CFA + Font Engine Syncing  " >/dev/null 2>&1 || true
+        eips 6 22 "   [################........]  68%      " >/dev/null 2>&1 || true
+        ;;
+      minimal)
+        eips 8 12 "Kindle Colorsoft" >/dev/null 2>&1 || true
+        eips 8 15 "${mode_label}" >/dev/null 2>&1 || true
+        eips 8 18 "Please wait a moment..." >/dev/null 2>&1 || true
+        ;;
+      *)
+        eips 5 7  "+--------------------------------------+" >/dev/null 2>&1 || true
+        eips 5 9  "|     COLORSOFT PRO  ·  EDITION 1.5    |" >/dev/null 2>&1 || true
+        eips 5 11 "+--------------------------------------+" >/dev/null 2>&1 || true
+        eips 5 15 "  ${mode_label}" >/dev/null 2>&1 || true
+        eips 5 18 "  Applying UI Font, Wallpaper & Theme   " >/dev/null 2>&1 || true
+        eips 5 21 "  [####################....]  Ready     " >/dev/null 2>&1 || true
+        eips 5 25 "  Firmware 5.20.3 · Storefront-Free UI  " >/dev/null 2>&1 || true
+        ;;
+    esac
+  fi
+}
+
+case "$cmd" in
+  install-fonts)
+    mkdir -p /mnt/us/fonts /mnt/us/wallpapers 2>/dev/null || true
+    if [ -d "$pkg_root/assets/fonts" ]; then
+      cp -f "$pkg_root/assets/fonts/"*.ttf /mnt/us/fonts/ 2>/dev/null || true
+    fi
+    if command -v fc-cache >/dev/null 2>&1; then
+      fc-cache -f /mnt/us/fonts >/dev/null 2>&1 || true
+    fi
+    printf '{"installed":true,"fontDir":"/mnt/us/fonts"}\n'
+    exit 0
+    ;;
+
+  scan-wallpapers)
+    mkdir -p /mnt/us/wallpapers 2>/dev/null || true
+    printf '['
+    first=1
+    for dir in /mnt/us/wallpapers /mnt/us/colorsoft-wallpapers /mnt/us/screensaver; do
+      [ -d "$dir" ] || continue
+      for img in "$dir"/*.png "$dir"/*.jpg "$dir"/*.jpeg; do
+        [ -f "$img" ] || continue
+        base=$(basename "$img")
+        [ "$base" = "restart.png" ] && continue
+        stem="${base%.*}"
+        if [ "$first" -eq 0 ]; then
+          printf ','
+        fi
+        first=0
+        printf '{"id":"custom:%s","label":"%s","uri":"file://%s"}' \
+          "$(esc "$img")" "$(esc "$stem")" "$(esc "$img")"
+      done
+    done
+    printf ']\n'
+    exit 0
+    ;;
+
+  restart-ui)
+    mkdir -p /mnt/us/fonts 2>/dev/null || true
+    if [ -d "$pkg_root/assets/fonts" ]; then
+      cp -f "$pkg_root/assets/fonts/"*.ttf /mnt/us/fonts/ 2>/dev/null || true
+    fi
+    (
+      sleep 1
+      draw_restart_banner "Restarting Kindle UI (Fast Reload)..." "$theme"
+      if [ -x /var/run/eink-sdk/usr/bin/kppmods-start ]; then
+        /bin/sh /mnt/us/.eink-sdk/control/run /var/run/eink-sdk/usr/bin/kppmods-start >/dev/null 2>&1 || restart KPPMainApp >/dev/null 2>&1 || true
+      else
+        restart KPPMainApp >/dev/null 2>&1 || restart framework >/dev/null 2>&1 || true
+      fi
+    ) >/dev/null 2>&1 &
+    printf '{"restarting":"ui"}\n'
+    exit 0
+    ;;
+
+  reboot-device)
+    (
+      sleep 1
+      draw_restart_banner "Rebooting Kindle Colorsoft..." "$theme"
+      sync
+      /sbin/reboot >/dev/null 2>&1 || reboot >/dev/null 2>&1 || true
+    ) >/dev/null 2>&1 &
+    printf '{"restarting":"device"}\n'
+    exit 0
+    ;;
+esac
+
+printf '{"ok":true}\n'
+exit 0

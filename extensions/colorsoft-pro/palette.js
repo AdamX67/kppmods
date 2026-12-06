@@ -1,5 +1,6 @@
-// Kaleido 3 color tokens, theme presets, highlight swatches, and sample library
-// catalogue tuned for Kindle Colorsoft (firmware 5.20.3, 300 PPI BW / 150 PPI RGB).
+// Kaleido 3 color tokens, theme presets, Home wallpapers, UI font modes,
+// custom restart splash presets, and sample library catalogue tuned for
+// Kindle Colorsoft (firmware 5.20.3, 300 PPI BW / 150 PPI RGB).
 
 import coverAtlas from './assets/cover-atlas.svg';
 import coverManga from './assets/cover-manga.svg';
@@ -11,6 +12,13 @@ import iconPalette from './assets/palette.svg';
 import iconFlash from './assets/flash-refresh.svg';
 import iconFolder from './assets/folder.svg';
 import iconHomeSpark from './assets/home-spark.svg';
+import iconRestart from './assets/restart.svg';
+import iconToolkit from './assets/toolkit.svg';
+import bgBauhausGrid from './assets/bg-bauhaus-grid.svg';
+import bgBotanicalCream from './assets/bg-botanical-cream.svg';
+import bgKyotoHorizon from './assets/bg-kyoto-horizon.svg';
+import restartEditorialArt from './assets/restart-editorial.svg';
+import restartCyberArt from './assets/restart-cyber.svg';
 
 export const SHELF_ICONS = Object.freeze({
   grid: iconGridView,
@@ -18,14 +26,108 @@ export const SHELF_ICONS = Object.freeze({
   palette: iconPalette,
   flash: iconFlash,
   folder: iconFolder,
-  homeSpark: iconHomeSpark
+  homeSpark: iconHomeSpark,
+  restart: iconRestart,
+  toolkit: iconToolkit
 });
 
 export const SHELF_NAV_TABS = Object.freeze([
   { value: 'home', label: 'Home' },
   { value: 'folders', label: 'Folders' },
   { value: 'comics', label: 'Comics' },
-  { value: 'authors', label: 'Authors' }
+  { value: 'toolkit', label: 'Toolkit' }
+]);
+
+export const UI_FONT_OPTIONS = Object.freeze([
+  {
+    id: 'ember',
+    label: 'Amazon Ember',
+    subtitle: 'Crisp stock geometric sans-serif UI font',
+    family: 'Amazon Ember'
+  },
+  {
+    id: 'kalam',
+    label: 'Kalam (Handcrafted)',
+    subtitle: 'Warm humanist handwriting font across Home, Folders & Menus',
+    family: 'Kalam'
+  },
+  {
+    id: 'bookerly',
+    label: 'Bookerly Serif',
+    subtitle: 'Classic literary Kindle serif across UI headings & shelves',
+    family: 'Bookerly'
+  }
+]);
+
+export function resolveUiFontFamily(uiFontId) {
+  if (uiFontId === 'kalam') return 'Kalam';
+  if (uiFontId === 'bookerly') return 'Bookerly';
+  return undefined;
+}
+
+export const HOME_BACKGROUNDS = Object.freeze([
+  {
+    id: 'none',
+    label: 'Pure Paper',
+    tag: 'CLEAN',
+    source: null,
+    paperFallback: '#FFFFFF',
+    accent: '#000000'
+  },
+  {
+    id: 'bauhaus-grid',
+    label: 'Bauhaus Drafting Grid',
+    tag: 'BLUEPRINT',
+    source: bgBauhausGrid,
+    paperFallback: '#FFFFFF',
+    accent: '#0044CC'
+  },
+  {
+    id: 'botanical-cream',
+    label: 'Botanical Notebook',
+    tag: 'RULED',
+    source: bgBotanicalCream,
+    paperFallback: '#FBF7EE',
+    accent: '#007A33'
+  },
+  {
+    id: 'kyoto-horizon',
+    label: 'Kyoto Watercolor',
+    tag: 'WASH',
+    source: bgKyotoHorizon,
+    paperFallback: '#FFFFFF',
+    accent: '#D97706'
+  }
+]);
+
+export const RESTART_THEMES = Object.freeze([
+  {
+    id: 'editorial',
+    label: 'Colorsoft Editorial Crest',
+    subtitle: '4-channel Kaleido calibration ribbon + stacked book crest',
+    artwork: restartEditorialArt,
+    headline: 'Restarting Kindle Colorsoft',
+    caption: 'Syncing UI Font · Home Wallpaper · Kaleido 3 Color Engine',
+    accent: '#0044CC'
+  },
+  {
+    id: 'kyoto',
+    label: 'Kyoto Horizon Splash',
+    subtitle: 'Rising sunburst amber + emerald/cobalt mountain woodblock',
+    artwork: restartCyberArt,
+    headline: 'Reloading Reading Desk',
+    caption: 'Preparing Folders, KOReader Bridge & Custom Typography',
+    accent: '#D97706'
+  },
+  {
+    id: 'minimal',
+    label: 'Minimalist Studio Ink',
+    subtitle: 'Ultra-clean typographic status card with zero ornament',
+    artwork: null,
+    headline: 'Kindle UI Reloading…',
+    caption: 'Fast framework restart in progress — back in ~4 seconds',
+    accent: '#000000'
+  }
 ]);
 
 export const JEWEL_TONES = Object.freeze({
@@ -106,8 +208,6 @@ export function resolvePalette(vividEnabled, presetId) {
   return THEME_PRESETS[presetId] || THEME_PRESETS['vivid-editorial'];
 }
 
-// High-luminance Kaleido 3 highlight swatches: vivid enough to register on the
-// 150 PPI CFA layer while keeping underlying 300 PPI black text razor-sharp.
 export const HIGHLIGHT_SWATCHES = Object.freeze([
   {
     id: 'sunburst-amber',
@@ -168,7 +268,8 @@ export const QUICK_FILTERS = Object.freeze([
   { value: 'all', label: 'All' },
   { value: 'reading', label: 'Reading' },
   { value: 'unread', label: 'Unread' },
-  { value: 'comics', label: 'Comics/Manga' }
+  { value: 'comics', label: 'Comics/Manga' },
+  { value: 'authors', label: 'By Author' }
 ]);
 
 export const CALIBRATION_BLOCKS = Object.freeze([

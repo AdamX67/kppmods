@@ -8,21 +8,28 @@ import {
   KindleProvider,
   ProgressBar,
   TabBar,
-  Text,
+  Text as KindleText,
   View as KindleView
 } from 'react-kindle';
 import { useAction, useEvent, useExtension, useSetting } from '@kppmods/react';
 import {
   HIGHLIGHT_SWATCHES,
+  HOME_BACKGROUNDS,
   JEWEL_TONES,
   LIBRARY_BOOKS,
   QUICK_FILTERS,
   SHELF_ICONS,
   SHELF_NAV_TABS,
   STATUS_STYLES,
-  resolvePalette
+  resolvePalette,
+  resolveUiFontFamily
 } from './palette';
-import { FlashRefreshOverlay, VividControlSheet } from './VividTools';
+import {
+  CustomRestartSplashOverlay,
+  FlashRefreshOverlay,
+  PowerPersonalizationToolkit,
+  VividControlSheet
+} from './VividTools';
 
 const NativeButton = 'KPPUnifiedButton';
 const ACCENT_CYCLE = [
@@ -32,7 +39,11 @@ const ACCENT_CYCLE = [
   JEWEL_TONES.amber
 ];
 
-function StatusPill({ status, bold, vividEnabled }) {
+function FontText({ style, fontFamily, ...props }) {
+  return <KindleText {...props} style={fontFamily ? [style, { fontFamily }] : style} />;
+}
+
+function StatusPill({ status, bold, vividEnabled, fontFamily }) {
   const spec = STATUS_STYLES[status] || STATUS_STYLES.Reading;
   const bg = vividEnabled ? spec.bg : '#000000';
   return (
@@ -46,9 +57,10 @@ function StatusPill({ status, bold, vividEnabled }) {
         alignSelf: 'flex-start'
       }}
     >
-      <Text
+      <FontText
         size={bold ? 11 : 10}
         numberOfLines={1}
+        fontFamily={fontFamily}
         style={{
           fontWeight: 'bold',
           color: '#FFFFFF',
@@ -56,12 +68,12 @@ function StatusPill({ status, bold, vividEnabled }) {
         }}
       >
         {spec.label}
-      </Text>
+      </FontText>
     </View>
   );
 }
 
-function FormatChip({ format }) {
+function FormatChip({ format, fontFamily }) {
   const label = (format || 'BOOK').toUpperCase();
   return (
     <View
@@ -74,13 +86,14 @@ function FormatChip({ format }) {
         alignSelf: 'flex-start'
       }}
     >
-      <Text
+      <FontText
         size={10}
         numberOfLines={1}
+        fontFamily={fontFamily}
         style={{ fontWeight: 'bold', color: '#000000', backgroundColor: '#FFFFFF' }}
       >
         {label}
-      </Text>
+      </FontText>
     </View>
   );
 }
@@ -124,6 +137,7 @@ function EditorialCoverFrame({
   height,
   vividEnabled,
   boldStatusBadges,
+  fontFamily,
   showBadge = true,
   compact = false
 }) {
@@ -178,23 +192,30 @@ function EditorialCoverFrame({
                 status={book.status}
                 bold={boldStatusBadges}
                 vividEnabled={vividEnabled}
+                fontFamily={fontFamily}
               />
             ) : (
-              <FormatChip format={book.format} />
+              <FormatChip format={book.format} fontFamily={fontFamily} />
             )}
             <View>
-              <Text
+              <FontText
                 variant="title"
                 size={compact ? 11 : 15}
                 numberOfLines={compact ? 2 : 3}
+                fontFamily={fontFamily}
                 style={{ color: '#000000', marginBottom: 2 }}
               >
                 {book.title}
-              </Text>
+              </FontText>
               {!compact ? (
-                <Text size={12} numberOfLines={1} style={{ color: '#222222' }}>
+                <FontText
+                  size={12}
+                  numberOfLines={1}
+                  fontFamily={fontFamily}
+                  style={{ color: '#222222' }}
+                >
                   {book.author}
-                </Text>
+                </FontText>
               ) : null}
             </View>
           </View>
@@ -207,6 +228,7 @@ function EditorialCoverFrame({
             status={book.status}
             bold={boldStatusBadges}
             vividEnabled={vividEnabled}
+            fontFamily={fontFamily}
           />
         </View>
       ) : null}
@@ -218,8 +240,13 @@ function EditorialHomeMasthead({
   stats,
   vividEnabled,
   palette,
+  uiFont,
+  fontFamily,
+  homeBackground,
   replaceHome,
   onToggleReplaceHome,
+  onToggleKalam,
+  onCycleWallpaper,
   onSelectFilter
 }) {
   const greeting = (() => {
@@ -239,6 +266,7 @@ function EditorialHomeMasthead({
   const readingBg = vividEnabled ? JEWEL_TONES.royalBlue : '#000000';
   const finishedBg = vividEnabled ? JEWEL_TONES.emerald : '#000000';
   const foldersBg = vividEnabled ? JEWEL_TONES.amber : '#000000';
+  const hasWallpaper = homeBackground && homeBackground !== 'none';
 
   return (
     <View
@@ -250,7 +278,7 @@ function EditorialHomeMasthead({
         marginBottom: 12
       }}
     >
-      {/* Top Issue Ribbon */}
+      {/* Top Issue & Quick Personalization Ribbon */}
       <View
         style={{
           width: '100%',
@@ -260,7 +288,19 @@ function EditorialHomeMasthead({
           marginBottom: 8
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flex: 1,
+            backgroundColor: '#FFFFFF',
+            paddingHorizontal: hasWallpaper ? 6 : 0,
+            paddingVertical: hasWallpaper ? 2 : 0,
+            borderWidth: hasWallpaper ? 2 : 0,
+            borderColor: '#000000',
+            marginRight: 8
+          }}
+        >
           <View
             style={{
               backgroundColor: accentBg,
@@ -268,11 +308,12 @@ function EditorialHomeMasthead({
               borderColor: '#000000',
               paddingHorizontal: 8,
               paddingVertical: 2,
-              marginRight: 10
+              marginRight: 8
             }}
           >
-            <Text
+            <FontText
               size={11}
+              fontFamily={fontFamily}
               style={{
                 fontWeight: 'bold',
                 color: '#FFFFFF',
@@ -280,40 +321,105 @@ function EditorialHomeMasthead({
               }}
             >
               {greeting}
-            </Text>
+            </FontText>
           </View>
-          <Text size={13} style={{ fontWeight: 'bold', color: '#000000' }}>
-            {dateLabel} · Storefront-Free Home
-          </Text>
+          <FontText
+            size={13}
+            numberOfLines={1}
+            fontFamily={fontFamily}
+            style={{ fontWeight: 'bold', color: '#000000' }}
+          >
+            {dateLabel}
+          </FontText>
         </View>
 
-        <NativeButton
-          accessibilityRole="button"
-          accessibilityLabel={
-            replaceHome ? 'Using ColorShelf as Home' : 'Make ColorShelf Default Home'
-          }
-          type={0}
-          active={false}
-          onClicked={onToggleReplaceHome}
-          style={{
-            borderWidth: 2,
-            borderColor: '#000000',
-            backgroundColor: replaceHome ? '#000000' : '#FFFFFF',
-            paddingHorizontal: 10,
-            paddingVertical: 4
-          }}
-        >
-          <Text
-            size={12}
+        {/* Fast 1-Tap Chips: Kalam Font | Wallpaper | Default Home */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="One-tap Kalam Font toggle"
+            type={0}
+            active={false}
+            onClicked={onToggleKalam}
             style={{
-              fontWeight: 'bold',
-              color: replaceHome ? '#FFFFFF' : '#000000',
-              backgroundColor: replaceHome ? '#000000' : '#FFFFFF'
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: uiFont === 'kalam' ? JEWEL_TONES.royalBlue : '#FFFFFF',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              marginRight: 6
             }}
           >
-            {replaceHome ? '★ Active Home (Reset)' : '☆ Set as Kindle Home'}
-          </Text>
-        </NativeButton>
+            <FontText
+              size={12}
+              fontFamily="Kalam"
+              style={{
+                fontWeight: 'bold',
+                color: uiFont === 'kalam' ? '#FFFFFF' : '#000000',
+                backgroundColor: uiFont === 'kalam' ? JEWEL_TONES.royalBlue : '#FFFFFF'
+              }}
+            >
+              {uiFont === 'kalam' ? 'Aa Kalam ✓' : 'Aa Kalam'}
+            </FontText>
+          </NativeButton>
+
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="Cycle Home Wallpaper"
+            type={0}
+            active={false}
+            onClicked={onCycleWallpaper}
+            style={{
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: hasWallpaper ? JEWEL_TONES.emerald : '#FFFFFF',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              marginRight: 6
+            }}
+          >
+            <FontText
+              size={12}
+              fontFamily={fontFamily}
+              style={{
+                fontWeight: 'bold',
+                color: hasWallpaper ? '#FFFFFF' : '#000000',
+                backgroundColor: hasWallpaper ? JEWEL_TONES.emerald : '#FFFFFF'
+              }}
+            >
+              Wallpaper
+            </FontText>
+          </NativeButton>
+
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel={
+              replaceHome ? 'Using ColorShelf as Home' : 'Make ColorShelf Default Home'
+            }
+            type={0}
+            active={false}
+            onClicked={onToggleReplaceHome}
+            style={{
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: replaceHome ? '#000000' : '#FFFFFF',
+              paddingHorizontal: 8,
+              paddingVertical: 4
+            }}
+          >
+            <FontText
+              size={12}
+              fontFamily={fontFamily}
+              style={{
+                fontWeight: 'bold',
+                color: replaceHome ? '#FFFFFF' : '#000000',
+                backgroundColor: replaceHome ? '#000000' : '#FFFFFF'
+              }}
+            >
+              {replaceHome ? '★ Home' : '☆ Set Home'}
+            </FontText>
+          </NativeButton>
+        </View>
       </View>
 
       {/* Live Library Telemetry Strip */}
@@ -346,13 +452,22 @@ function EditorialHomeMasthead({
                   marginRight: 8
                 }}
               />
-              <Text size={13} style={{ fontWeight: 'bold', color: '#000000' }}>
+              <FontText
+                size={13}
+                fontFamily={fontFamily}
+                style={{ fontWeight: 'bold', color: '#000000' }}
+              >
                 In Progress
-              </Text>
+              </FontText>
             </View>
-            <Text variant="title" size={18} style={{ color: '#000000' }}>
+            <FontText
+              variant="title"
+              size={18}
+              fontFamily={fontFamily}
+              style={{ color: '#000000' }}
+            >
               {stats.reading}
-            </Text>
+            </FontText>
           </NativeButton>
         </View>
 
@@ -384,13 +499,22 @@ function EditorialHomeMasthead({
                   marginRight: 8
                 }}
               />
-              <Text size={13} style={{ fontWeight: 'bold', color: '#000000' }}>
+              <FontText
+                size={13}
+                fontFamily={fontFamily}
+                style={{ fontWeight: 'bold', color: '#000000' }}
+              >
                 Finished
-              </Text>
+              </FontText>
             </View>
-            <Text variant="title" size={18} style={{ color: '#000000' }}>
+            <FontText
+              variant="title"
+              size={18}
+              fontFamily={fontFamily}
+              style={{ color: '#000000' }}
+            >
               {stats.finished}
-            </Text>
+            </FontText>
           </NativeButton>
         </View>
 
@@ -422,13 +546,22 @@ function EditorialHomeMasthead({
                   marginRight: 8
                 }}
               />
-              <Text size={13} style={{ fontWeight: 'bold', color: '#000000' }}>
+              <FontText
+                size={13}
+                fontFamily={fontFamily}
+                style={{ fontWeight: 'bold', color: '#000000' }}
+              >
                 Collections
-              </Text>
+              </FontText>
             </View>
-            <Text variant="title" size={18} style={{ color: '#000000' }}>
+            <FontText
+              variant="title"
+              size={18}
+              fontFamily={fontFamily}
+              style={{ color: '#000000' }}
+            >
               {stats.folders}
-            </Text>
+            </FontText>
           </NativeButton>
         </View>
       </View>
@@ -441,6 +574,8 @@ function ContinueReadingSpotlight({
   upNextBooks,
   vividEnabled,
   boldStatusBadges,
+  fontFamily,
+  hasWallpaper,
   highlightObj,
   onOpenBook,
   onOpenBookActions,
@@ -454,14 +589,16 @@ function ContinueReadingSpotlight({
     <View
       style={{
         width: '100%',
+        padding: hasWallpaper ? 12 : 0,
         paddingBottom: 14,
+        backgroundColor: '#FFFFFF',
+        borderWidth: hasWallpaper ? 2 : 0,
         borderBottomWidth: 2,
         borderColor: '#000000',
         marginBottom: 14
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
-        {/* Left: Crisp Hero Cover with Architectural Offset Shadow */}
         <NativeButton
           accessibilityRole="button"
           accessibilityLabel={`Resume ${book.title}`}
@@ -495,13 +632,13 @@ function ContinueReadingSpotlight({
                 height={182}
                 vividEnabled={vividEnabled}
                 boldStatusBadges={boldStatusBadges}
+                fontFamily={fontFamily}
                 showBadge={false}
               />
             </View>
           </View>
         </NativeButton>
 
-        {/* Right: Clean Editorial Metadata, Folder Pill, Progress & Actions */}
         <View style={{ flex: 1, justifyContent: 'space-between' }}>
           <View>
             <View
@@ -513,8 +650,9 @@ function ContinueReadingSpotlight({
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text
+                <FontText
                   size={12}
+                  fontFamily={fontFamily}
                   style={{
                     fontWeight: 'bold',
                     color: accentColor,
@@ -522,33 +660,35 @@ function ContinueReadingSpotlight({
                   }}
                 >
                   CONTINUE READING
-                </Text>
-                <FormatChip format={book.format} />
+                </FontText>
+                <FormatChip format={book.format} fontFamily={fontFamily} />
               </View>
               <StatusPill
                 status={book.status}
                 bold={boldStatusBadges}
                 vividEnabled={vividEnabled}
+                fontFamily={fontFamily}
               />
             </View>
 
-            <Text
+            <FontText
               variant="title"
               size={24}
               numberOfLines={2}
+              fontFamily={fontFamily}
               style={{ color: '#000000', marginBottom: 2 }}
             >
               {book.title}
-            </Text>
-            <Text
+            </FontText>
+            <FontText
               size={15}
               numberOfLines={1}
+              fontFamily={fontFamily}
               style={{ color: '#222222', marginBottom: 8 }}
             >
               {book.author}
-            </Text>
+            </FontText>
 
-            {/* Progress Line */}
             <View
               style={{
                 flexDirection: 'row',
@@ -564,15 +704,22 @@ function ContinueReadingSpotlight({
                   height={8}
                 />
               </View>
-              <Text size={13} style={{ fontWeight: 'bold', color: '#000000' }}>
+              <FontText
+                size={13}
+                fontFamily={fontFamily}
+                style={{ fontWeight: 'bold', color: '#000000' }}
+              >
                 {book.progress}%
-              </Text>
-              <Text size={13} style={{ color: '#333333', marginLeft: 8 }}>
+              </FontText>
+              <FontText
+                size={13}
+                fontFamily={fontFamily}
+                style={{ color: '#333333', marginLeft: 8 }}
+              >
                 {book.chapter}
-              </Text>
+              </FontText>
             </View>
 
-            {/* Folder Shortcut + Kaleido 3 Highlight Swatch Pill */}
             <View
               style={{
                 flexDirection: 'row',
@@ -604,9 +751,13 @@ function ContinueReadingSpotlight({
                   invertInDarkMode={false}
                   style={{ width: 14, height: 14, marginRight: 5 }}
                 />
-                <Text size={12} style={{ fontWeight: 'bold', color: '#000000' }}>
+                <FontText
+                  size={12}
+                  fontFamily={fontFamily}
+                  style={{ fontWeight: 'bold', color: '#000000' }}
+                >
                   {book.relFolder || book.folder || 'Unsorted'}
-                </Text>
+                </FontText>
               </NativeButton>
 
               <NativeButton
@@ -624,8 +775,9 @@ function ContinueReadingSpotlight({
                   marginBottom: 4
                 }}
               >
-                <Text
+                <FontText
                   size={12}
+                  fontFamily={fontFamily}
                   style={{
                     fontWeight: 'bold',
                     color: '#000000',
@@ -633,12 +785,11 @@ function ContinueReadingSpotlight({
                   }}
                 >
                   Highlight: {highlightObj.name}
-                </Text>
+                </FontText>
               </NativeButton>
             </View>
           </View>
 
-          {/* Action Row: Solid Resume + Clean Book Actions */}
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ width: 168, marginRight: 10 }}>
               <Button onPress={() => onOpenBook(book)}>Resume</Button>
@@ -659,19 +810,23 @@ function ContinueReadingSpotlight({
                 justifyContent: 'center'
               }}
             >
-              <Text size={15} style={{ fontWeight: 'bold', color: '#000000' }}>
+              <FontText
+                size={15}
+                fontFamily={fontFamily}
+                style={{ fontWeight: 'bold', color: '#000000' }}
+              >
                 Book actions
-              </Text>
+              </FontText>
             </NativeButton>
           </View>
         </View>
       </View>
 
-      {/* Up Next On Your Desk Strip (2 instant-resume runners-up, zero clutter) */}
       {upNextBooks && upNextBooks.length > 0 ? (
         <View style={{ marginTop: 12 }}>
-          <Text
+          <FontText
             size={11}
+            fontFamily={fontFamily}
             style={{
               fontWeight: 'bold',
               color: '#000000',
@@ -679,7 +834,7 @@ function ContinueReadingSpotlight({
             }}
           >
             ON YOUR DESK · QUICK SWITCH
-          </Text>
+          </FontText>
           <View style={{ flexDirection: 'row', marginHorizontal: -5 }}>
             {upNextBooks.slice(0, 2).map((item) => (
               <View key={item.id} style={{ width: '50%', paddingHorizontal: 5 }}>
@@ -706,26 +861,29 @@ function ContinueReadingSpotlight({
                       height={58}
                       vividEnabled={vividEnabled}
                       boldStatusBadges={false}
+                      fontFamily={fontFamily}
                       showBadge={false}
                       compact
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text
+                    <FontText
                       variant="title"
                       size={14}
                       numberOfLines={1}
+                      fontFamily={fontFamily}
                       style={{ color: '#000000' }}
                     >
                       {item.title}
-                    </Text>
-                    <Text
+                    </FontText>
+                    <FontText
                       size={12}
                       numberOfLines={1}
+                      fontFamily={fontFamily}
                       style={{ color: '#222222', marginBottom: 4 }}
                     >
                       {item.author}
-                    </Text>
+                    </FontText>
                     <SlimKaleidoProgress
                       value={item.progress}
                       accent={item.accent}
@@ -746,6 +904,7 @@ function ContinueReadingSpotlight({
 function PinnedFoldersRibbon({
   folders,
   vividEnabled,
+  fontFamily,
   onOpenFolder,
   onViewAllFolders
 }) {
@@ -760,9 +919,18 @@ function PinnedFoldersRibbon({
           marginBottom: 6
         }}
       >
-        <Text size={12} style={{ fontWeight: 'bold', color: '#000000' }}>
+        <FontText
+          size={12}
+          fontFamily={fontFamily}
+          style={{
+            fontWeight: 'bold',
+            color: '#000000',
+            backgroundColor: '#FFFFFF',
+            paddingHorizontal: 4
+          }}
+        >
           YOUR COLLECTIONS & FOLDERS
-        </Text>
+        </FontText>
         <NativeButton
           accessibilityRole="button"
           accessibilityLabel="Browse all folders"
@@ -772,12 +940,18 @@ function PinnedFoldersRibbon({
           style={{
             paddingHorizontal: 6,
             paddingVertical: 2,
-            backgroundColor: '#FFFFFF'
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: '#000000'
           }}
         >
-          <Text size={12} style={{ fontWeight: 'bold', color: '#000000' }}>
+          <FontText
+            size={12}
+            fontFamily={fontFamily}
+            style={{ fontWeight: 'bold', color: '#000000' }}
+          >
             Browse all ›
-          </Text>
+          </FontText>
         </NativeButton>
       </View>
 
@@ -811,17 +985,23 @@ function PinnedFoldersRibbon({
                   }}
                 />
                 <View style={{ paddingHorizontal: 8, paddingVertical: 6 }}>
-                  <Text
+                  <FontText
                     variant="title"
                     size={13}
                     numberOfLines={1}
+                    fontFamily={fontFamily}
                     style={{ color: '#000000' }}
                   >
                     {folder.name}
-                  </Text>
-                  <Text size={11} numberOfLines={1} style={{ color: '#333333' }}>
+                  </FontText>
+                  <FontText
+                    size={11}
+                    numberOfLines={1}
+                    fontFamily={fontFamily}
+                    style={{ color: '#333333' }}
+                  >
                     {folder.count} {folder.count === 1 ? 'book' : 'books'}
-                  </Text>
+                  </FontText>
                 </View>
               </NativeButton>
             </View>
@@ -832,7 +1012,13 @@ function PinnedFoldersRibbon({
   );
 }
 
-function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect }) {
+function VisualCollectionCard({
+  folder,
+  vividEnabled,
+  boldStatusBadges,
+  fontFamily,
+  onSelect
+}) {
   const accentBg = vividEnabled ? folder.accent : '#000000';
   const previews = folder.books.slice(0, 3);
 
@@ -853,7 +1039,6 @@ function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect
           justifyContent: 'space-between'
         }}
       >
-        {/* Top Jewel-Tone Folder Tab Strip */}
         <View
           style={{
             width: '100%',
@@ -867,9 +1052,10 @@ function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect
             alignItems: 'center'
           }}
         >
-          <Text
+          <FontText
             size={11}
             numberOfLines={1}
+            fontFamily={fontFamily}
             style={{
               fontWeight: 'bold',
               color: '#FFFFFF',
@@ -879,9 +1065,10 @@ function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect
             {folder.subfolders > 0
               ? `${folder.subfolders} SUBFOLDER${folder.subfolders > 1 ? 'S' : ''}`
               : 'COLLECTION'}
-          </Text>
-          <Text
+          </FontText>
+          <FontText
             size={11}
+            fontFamily={fontFamily}
             style={{
               fontWeight: 'bold',
               color: '#FFFFFF',
@@ -889,11 +1076,10 @@ function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect
             }}
           >
             {folder.count} {folder.count === 1 ? 'ITEM' : 'ITEMS'}
-          </Text>
+          </FontText>
         </View>
 
         <View style={{ padding: 10 }}>
-          {/* 3-Cover Fan Preview Inside Folder! (What Amazon Collections wishes it looked like) */}
           <View
             style={{
               flexDirection: 'row',
@@ -917,6 +1103,7 @@ function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect
                   height={idx === 0 ? 88 : 80}
                   vividEnabled={vividEnabled}
                   boldStatusBadges={boldStatusBadges}
+                  fontFamily={fontFamily}
                   showBadge={false}
                   compact
                 />
@@ -934,8 +1121,9 @@ function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect
                   justifyContent: 'center'
                 }}
               >
-                <Text
+                <FontText
                   size={13}
+                  fontFamily={fontFamily}
                   style={{
                     fontWeight: 'bold',
                     color: '#000000',
@@ -943,31 +1131,31 @@ function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect
                   }}
                 >
                   +{folder.count - 3}
-                </Text>
+                </FontText>
               </View>
             ) : null}
           </View>
 
-          {/* Folder Name & Subtitle */}
-          <Text
+          <FontText
             variant="title"
             size={17}
             numberOfLines={1}
+            fontFamily={fontFamily}
             style={{ color: '#000000', marginBottom: 2 }}
           >
             {folder.name}
-          </Text>
-          <Text
+          </FontText>
+          <FontText
             size={12}
             numberOfLines={1}
+            fontFamily={fontFamily}
             style={{ color: '#333333', marginBottom: 8 }}
           >
             {folder.readingCount > 0
               ? `${folder.readingCount} reading · ${folder.avgProgress}% avg`
               : `${folder.avgProgress}% complete`}
-          </Text>
+          </FontText>
 
-          {/* Collection Aggregate Progress Bar */}
           <SlimKaleidoProgress
             value={folder.avgProgress}
             accent={folder.accent}
@@ -980,7 +1168,7 @@ function VisualCollectionCard({ folder, vividEnabled, boldStatusBadges, onSelect
   );
 }
 
-function FolderBreadcrumbBar({ folderPath, onNavigatePath }) {
+function FolderBreadcrumbBar({ folderPath, fontFamily, onNavigatePath }) {
   const segments = folderPath ? folderPath.split('/').filter(Boolean) : [];
 
   return (
@@ -1012,8 +1200,9 @@ function FolderBreadcrumbBar({ folderPath, onNavigatePath }) {
           paddingVertical: 2
         }}
       >
-        <Text
+        <FontText
           size={13}
+          fontFamily={fontFamily}
           style={{
             fontWeight: 'bold',
             color: segments.length === 0 ? '#FFFFFF' : '#000000',
@@ -1021,7 +1210,7 @@ function FolderBreadcrumbBar({ folderPath, onNavigatePath }) {
           }}
         >
           Library Root
-        </Text>
+        </FontText>
       </NativeButton>
 
       {segments.map((seg, idx) => {
@@ -1029,12 +1218,13 @@ function FolderBreadcrumbBar({ folderPath, onNavigatePath }) {
         const isLast = idx === segments.length - 1;
         return (
           <View key={target} style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text
+            <FontText
               size={14}
+              fontFamily={fontFamily}
               style={{ fontWeight: 'bold', color: '#000000', marginHorizontal: 6 }}
             >
               /
-            </Text>
+            </FontText>
             <NativeButton
               accessibilityRole="button"
               accessibilityLabel={`Folder ${seg}`}
@@ -1049,8 +1239,9 @@ function FolderBreadcrumbBar({ folderPath, onNavigatePath }) {
                 paddingVertical: 2
               }}
             >
-              <Text
+              <FontText
                 size={13}
+                fontFamily={fontFamily}
                 style={{
                   fontWeight: 'bold',
                   color: isLast ? '#FFFFFF' : '#000000',
@@ -1058,7 +1249,7 @@ function FolderBreadcrumbBar({ folderPath, onNavigatePath }) {
                 }}
               >
                 {seg}
-              </Text>
+              </FontText>
             </NativeButton>
           </View>
         );
@@ -1072,6 +1263,8 @@ function ShelfCoverTile({
   columns,
   vividEnabled,
   boldStatusBadges,
+  fontFamily,
+  hasWallpaper,
   onOpenBook,
   onOpenBookActions
 }) {
@@ -1090,6 +1283,9 @@ function ShelfCoverTile({
         style={{
           width: '100%',
           backgroundColor: '#FFFFFF',
+          borderWidth: hasWallpaper ? 2 : 0,
+          borderColor: '#000000',
+          padding: hasWallpaper ? 6 : 0,
           alignItems: 'stretch',
           justifyContent: 'flex-start'
         }}
@@ -1099,6 +1295,7 @@ function ShelfCoverTile({
           height={coverHeight}
           vividEnabled={vividEnabled}
           boldStatusBadges={boldStatusBadges}
+          fontFamily={fontFamily}
           showBadge={boldStatusBadges}
         />
 
@@ -1111,21 +1308,27 @@ function ShelfCoverTile({
           />
         </View>
 
-        <Text
+        <FontText
           variant="title"
           size={columns >= 4 ? 14 : 16}
           numberOfLines={2}
+          fontFamily={fontFamily}
           style={{ color: '#000000', marginTop: 6 }}
         >
           {book.title}
-        </Text>
-        <Text size={12} numberOfLines={1} style={{ color: '#222222', marginTop: 2 }}>
+        </FontText>
+        <FontText
+          size={12}
+          numberOfLines={1}
+          fontFamily={fontFamily}
+          style={{ color: '#222222', marginTop: 2 }}
+        >
           {book.progress >= 100
             ? `${book.format || 'BOOK'} · Read`
             : book.progress > 0
               ? `${book.progress}% · ${book.format || 'BOOK'}`
               : book.author}
-        </Text>
+        </FontText>
       </NativeButton>
     </View>
   );
@@ -1135,6 +1338,7 @@ function ShelfListRow({
   book,
   vividEnabled,
   boldStatusBadges,
+  fontFamily,
   onOpenBook,
   onOpenBookActions
 }) {
@@ -1144,7 +1348,9 @@ function ShelfListRow({
         width: '100%',
         borderBottomWidth: 2,
         borderColor: '#000000',
+        backgroundColor: '#FFFFFF',
         paddingVertical: 10,
+        paddingHorizontal: 6,
         flexDirection: 'row',
         alignItems: 'center'
       }}
@@ -1169,27 +1375,30 @@ function ShelfListRow({
             height={78}
             vividEnabled={vividEnabled}
             boldStatusBadges={boldStatusBadges}
+            fontFamily={fontFamily}
             showBadge={false}
           />
         </View>
 
         <View style={{ flex: 1, paddingRight: 10 }}>
-          <Text
+          <FontText
             variant="title"
             size={17}
             numberOfLines={1}
+            fontFamily={fontFamily}
             style={{ color: '#000000' }}
           >
             {book.title}
-          </Text>
-          <Text
+          </FontText>
+          <FontText
             size={13}
             numberOfLines={1}
+            fontFamily={fontFamily}
             style={{ color: '#222222', marginBottom: 6 }}
           >
             {book.author} · {book.relFolder || book.folder || 'Unsorted'} ·{' '}
             {book.format || 'BOOK'}
-          </Text>
+          </FontText>
           <SlimKaleidoProgress
             value={book.progress}
             accent={book.accent}
@@ -1203,13 +1412,15 @@ function ShelfListRow({
             status={book.status}
             bold={boldStatusBadges}
             vividEnabled={vividEnabled}
+            fontFamily={fontFamily}
           />
-          <Text
+          <FontText
             size={12}
+            fontFamily={fontFamily}
             style={{ fontWeight: 'bold', color: '#000000', marginTop: 4 }}
           >
             {book.progress}%
-          </Text>
+          </FontText>
         </View>
       </NativeButton>
 
@@ -1227,9 +1438,13 @@ function ShelfListRow({
           paddingVertical: 8
         }}
       >
-        <Text size={14} style={{ fontWeight: 'bold', color: '#000000' }}>
+        <FontText
+          size={14}
+          fontFamily={fontFamily}
+          style={{ fontWeight: 'bold', color: '#000000' }}
+        >
           •••
-        </Text>
+        </FontText>
       </NativeButton>
     </View>
   );
@@ -1239,6 +1454,7 @@ function AuthorSpotlightCard({
   authorGroup,
   vividEnabled,
   boldStatusBadges,
+  fontFamily,
   onSelect
 }) {
   const accentBg = vividEnabled ? authorGroup.accent : '#000000';
@@ -1270,20 +1486,22 @@ function AuthorSpotlightCard({
               height={68}
               vividEnabled={vividEnabled}
               boldStatusBadges={boldStatusBadges}
+              fontFamily={fontFamily}
               showBadge={false}
               compact
             />
           </View>
         ) : null}
         <View style={{ flex: 1 }}>
-          <Text
+          <FontText
             variant="title"
             size={16}
             numberOfLines={1}
+            fontFamily={fontFamily}
             style={{ color: '#000000', marginBottom: 4 }}
           >
             {authorGroup.name}
-          </Text>
+          </FontText>
           <View
             style={{
               alignSelf: 'flex-start',
@@ -1294,8 +1512,9 @@ function AuthorSpotlightCard({
               paddingVertical: 2
             }}
           >
-            <Text
+            <FontText
               size={11}
+              fontFamily={fontFamily}
               style={{
                 fontWeight: 'bold',
                 color: '#FFFFFF',
@@ -1303,7 +1522,7 @@ function AuthorSpotlightCard({
               }}
             >
               {authorGroup.count} {authorGroup.count === 1 ? 'BOOK' : 'BOOKS'}
-            </Text>
+            </FontText>
           </View>
         </View>
       </NativeButton>
@@ -1418,6 +1637,8 @@ export default function ColorShelf() {
   const [vividEnabled] = useSetting('vividEnabled', true);
   const [themePreset] = useSetting('themePreset', 'vivid-editorial');
   const [highlightSwatch] = useSetting('highlightSwatch', 'sunburst-amber');
+  const [uiFont, setUiFont] = useSetting('uiFont', 'ember');
+  const [homeBackground, setHomeBackground] = useSetting('homeBackground', 'none');
   const [hideStorefront] = useSetting('hideStorefront', true);
   const [gridMode, setGridMode] = useSetting('gridMode', 'compact');
   const [boldStatusBadges] = useSetting('boldStatusBadges', true);
@@ -1427,8 +1648,8 @@ export default function ColorShelf() {
   const [folderPath, setFolderPath] = useState('');
   const [selectedAuthor, setSelectedAuthor] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [sortMode, setSortMode] = useState('recent'); // 'recent' | 'title' | 'progress'
-  const [viewLayout, setViewLayout] = useState('grid'); // 'grid' | 'list'
+  const [sortMode, setSortMode] = useState('recent');
+  const [viewLayout, setViewLayout] = useState('grid');
   const [page, setPage] = useState(0);
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -1437,6 +1658,8 @@ export default function ColorShelf() {
   const [scanning, setScanning] = useState(false);
   const mounted = useRef(false);
   const triggerFlashRefresh = useAction('flash-refresh');
+
+  const fontFamily = resolveUiFontFamily(uiFont);
 
   const scanDeviceLibrary = useCallback(() => {
     if (typeof extension.exec !== 'function') return;
@@ -1474,23 +1697,36 @@ export default function ColorShelf() {
     setSheetOpen(true);
   });
 
+  useEvent('colorsoft:open-toolkit-tab', () => {
+    setNavSection('toolkit');
+  });
+
   const catalogue = deviceBooks && deviceBooks.length ? deviceBooks : LIBRARY_BOOKS;
   const palette = resolvePalette(vividEnabled, themePreset);
   const highlightObj =
     HIGHLIGHT_SWATCHES.find((item) => item.id === highlightSwatch) ||
     HIGHLIGHT_SWATCHES[0];
 
+  // Resolve Home Background Wallpaper (built-in SVG or custom /mnt/us/wallpapers file)
+  const resolvedWallpaperSource = (() => {
+    if (!homeBackground || homeBackground === 'none') return null;
+    if (homeBackground.indexOf('custom:') === 0) {
+      return `file://${homeBackground.slice(7)}`;
+    }
+    const found = HOME_BACKGROUNDS.find((item) => item.id === homeBackground);
+    return found ? found.source : null;
+  })();
+  const hasWallpaper = !!resolvedWallpaperSource;
+
   const heroBook = catalogue.find((item) => item.status === 'Reading') || catalogue[0];
   const upNextBooks = catalogue
     .filter((item) => heroBook && item.id !== heroBook.id)
     .slice(0, 2);
 
-  // Root folder collections for Home ribbon & Folders explorer
   const rootExplorer = buildFolderExplorer(catalogue, '');
   const activeExplorer =
     navSection === 'folders' ? buildFolderExplorer(catalogue, folderPath) : null;
 
-  // Library telemetry for Home masthead
   const libraryStats = {
     total: catalogue.length,
     reading: catalogue.filter((b) => b.status === 'Reading').length,
@@ -1498,9 +1734,8 @@ export default function ColorShelf() {
     folders: rootExplorer.folders.length
   };
 
-  // Author directory cards
   const authorGroups = (() => {
-    if (navSection !== 'authors' || selectedAuthor) return null;
+    if (filter !== 'authors' || selectedAuthor) return null;
     const map = {};
     catalogue.forEach((b) => {
       const name = b.author || 'Unknown Author';
@@ -1517,15 +1752,13 @@ export default function ColorShelf() {
       }));
   })();
 
-  // Books displayed in current shelf section
   const baseBooks = (() => {
     if (navSection === 'folders') {
       return activeExplorer ? activeExplorer.directBooks : [];
     }
     return catalogue.filter((book) => {
       if (navSection === 'comics' && book.category !== 'comics') return false;
-      if (navSection === 'authors' && selectedAuthor && book.author !== selectedAuthor)
-        return false;
+      if (selectedAuthor && book.author !== selectedAuthor) return false;
       if (filter === 'reading') return book.status === 'Reading';
       if (filter === 'unread') return book.status === 'Up Next' || book.progress === 0;
       if (filter === 'comics') return book.category === 'comics';
@@ -1536,10 +1769,9 @@ export default function ColorShelf() {
   const sortedBooks = [...baseBooks].sort((a, b) => {
     if (sortMode === 'title') return a.title.localeCompare(b.title);
     if (sortMode === 'progress') return (b.progress || 0) - (a.progress || 0);
-    return 0; // 'recent' keeps cc.db lastAccess DESC order
+    return 0;
   });
 
-  // Pagination
   const columns = gridMode === 'gallery' ? 2 : 4;
   const itemsPerPage = viewLayout === 'list' ? 5 : columns === 2 ? 4 : 8;
   const totalPages = Math.max(1, Math.ceil(sortedBooks.length / itemsPerPage));
@@ -1560,6 +1792,25 @@ export default function ColorShelf() {
     setNavSection('folders');
     setFolderPath(targetPath || '');
     setPage(0);
+  }
+
+  function toggleKalamQuick() {
+    const next = uiFont === 'kalam' ? 'ember' : 'kalam';
+    setUiFont(next);
+    if (typeof extension.exec === 'function') {
+      extension
+        .exec(['/bin/sh', `${extension.root}/system-customizer.sh`, 'install-fonts'], {
+          timeout: 8
+        })
+        .catch(() => {});
+    }
+  }
+
+  function cycleWallpaperQuick() {
+    const order = ['none', 'bauhaus-grid', 'botanical-cream', 'kyoto-horizon'];
+    const idx = order.indexOf(homeBackground);
+    const next = order[(idx + 1) % order.length];
+    setHomeBackground(next);
   }
 
   function cycleSortMode() {
@@ -1610,7 +1861,8 @@ export default function ColorShelf() {
   }
 
   const showBookGrid =
-    (navSection !== 'authors' || !!selectedAuthor) &&
+    navSection !== 'toolkit' &&
+    !authorGroups &&
     (navSection !== 'folders' || sortedBooks.length > 0);
 
   return (
@@ -1621,162 +1873,393 @@ export default function ColorShelf() {
       fontScale={1}
     >
       <KindleView name="colorsoft-pro-shelf-root" style={{ flex: 1 }}>
-        <ScrollView
-          style={{ flex: 1, backgroundColor: palette.paper }}
-          contentContainerStyle={{
-            paddingHorizontal: 20,
-            paddingTop: 6,
-            paddingBottom: 88,
-            backgroundColor: palette.paper
-          }}
-        >
-          {/* 1. Top Sub-Bar: Home | Folders | Comics | Authors + Vivid Studio & Flash */}
-          <View
-            style={{
-              width: '100%',
-              flexDirection: 'row',
-              alignItems: 'center',
-              borderBottomWidth: 2,
-              borderColor: '#000000',
-              marginBottom: 10
-            }}
-          >
-            <View style={{ flex: 1 }}>
-              <TabBar
-                tabs={SHELF_NAV_TABS}
-                value={navSection}
-                onValueChange={changeNavSection}
-                style={{ backgroundColor: palette.paper }}
-              />
-            </View>
-
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Open Colorsoft Vivid UI Studio"
-              type={0}
-              active={false}
-              onClicked={() => setSheetOpen(true)}
+        <View style={{ flex: 1, backgroundColor: palette.paper }}>
+          {/* Custom Home Wallpaper Backdrop Layer */}
+          {resolvedWallpaperSource ? (
+            <View
               style={{
-                width: 44,
-                height: 44,
-                marginLeft: 8,
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center'
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0
               }}
             >
               <Image
-                source={SHELF_ICONS.palette}
+                source={resolvedWallpaperSource}
+                resizeMode="cover"
                 invertInDarkMode={false}
-                style={{ width: 24, height: 24 }}
-              />
-            </NativeButton>
-
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Full Screen Flash Refresh"
-              type={0}
-              active={false}
-              onClicked={() => triggerFlashRefresh()}
-              style={{
-                width: 44,
-                height: 44,
-                marginLeft: 6,
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <Image
-                source={SHELF_ICONS.flash}
-                invertInDarkMode={false}
-                style={{ width: 22, height: 22 }}
-              />
-            </NativeButton>
-          </View>
-
-          {/* 2. HOME SCREEN: Editorial Masthead + Continue Reading + Desk Switcher + Pinned Folders */}
-          {navSection === 'home' ? (
-            <View style={{ width: '100%' }}>
-              <EditorialHomeMasthead
-                stats={libraryStats}
-                vividEnabled={vividEnabled}
-                palette={palette}
-                replaceHome={replaceHome}
-                onToggleReplaceHome={() => setReplaceHome(!replaceHome)}
-                onSelectFilter={(target) => {
-                  if (target === '__folders__') {
-                    changeNavSection('folders');
-                  } else {
-                    setFilter(target);
-                    setPage(0);
-                  }
-                }}
-              />
-
-              {heroBook ? (
-                <ContinueReadingSpotlight
-                  book={heroBook}
-                  upNextBooks={upNextBooks}
-                  vividEnabled={vividEnabled}
-                  boldStatusBadges={boldStatusBadges}
-                  highlightObj={highlightObj}
-                  onOpenBook={openBook}
-                  onOpenBookActions={(b) => setSelectedBook(b)}
-                  onOpenVividSheet={() => setSheetOpen(true)}
-                  onOpenFolder={jumpToFolder}
-                />
-              ) : null}
-
-              <PinnedFoldersRibbon
-                folders={rootExplorer.folders}
-                vividEnabled={vividEnabled}
-                onOpenFolder={jumpToFolder}
-                onViewAllFolders={() => changeNavSection('folders')}
+                accessibilityLabel=""
+                style={{ width: '100%', height: '100%' }}
               />
             </View>
           ) : null}
 
-          {/* 3. FOLDERS EXPLORER: Breadcrumb Path + Visual 3-Cover Collection Cards */}
-          {navSection === 'folders' ? (
-            <View style={{ width: '100%' }}>
-              <FolderBreadcrumbBar
-                folderPath={folderPath}
-                onNavigatePath={(nextPath) => {
-                  setFolderPath(nextPath);
-                  setPage(0);
-                }}
-              />
+          <ScrollView
+            style={
+              hasWallpaper ? { flex: 1 } : { flex: 1, backgroundColor: palette.paper }
+            }
+            contentContainerStyle={
+              hasWallpaper
+                ? {
+                    paddingHorizontal: 20,
+                    paddingTop: 6,
+                    paddingBottom: 88
+                  }
+                : {
+                    paddingHorizontal: 20,
+                    paddingTop: 6,
+                    paddingBottom: 88,
+                    backgroundColor: palette.paper
+                  }
+            }
+          >
+            {/* 1. Top Sub-Bar: Home | Folders | Comics | Toolkit + Quick Sheet + Restart + Flash */}
+            <View
+              style={{
+                width: '100%',
+                flexDirection: 'row',
+                alignItems: 'center',
+                borderBottomWidth: 2,
+                borderColor: '#000000',
+                backgroundColor: hasWallpaper ? '#FFFFFF' : palette.paper,
+                paddingHorizontal: hasWallpaper ? 6 : 0,
+                marginBottom: 10
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <TabBar
+                  tabs={SHELF_NAV_TABS}
+                  value={navSection}
+                  onValueChange={changeNavSection}
+                  style={{ backgroundColor: hasWallpaper ? '#FFFFFF' : palette.paper }}
+                />
+              </View>
 
-              {activeExplorer && activeExplorer.folders.length > 0 ? (
-                <View style={{ width: '100%', marginBottom: 8 }}>
-                  <View
+              <NativeButton
+                accessibilityRole="button"
+                accessibilityLabel="Open Quick Toolkit Drawer"
+                type={0}
+                active={false}
+                onClicked={() => setSheetOpen(true)}
+                style={{
+                  width: 42,
+                  height: 42,
+                  marginLeft: 6,
+                  borderWidth: 2,
+                  borderColor: '#000000',
+                  backgroundColor: '#FFFFFF',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <Image
+                  source={SHELF_ICONS.palette}
+                  invertInDarkMode={false}
+                  style={{ width: 22, height: 22 }}
+                />
+              </NativeButton>
+
+              <NativeButton
+                accessibilityRole="button"
+                accessibilityLabel="Custom Restart Screen & Fast Reload"
+                type={0}
+                active={false}
+                onClicked={() =>
+                  extension.events.emit('colorsoft:trigger-restart-screen', {
+                    mode: 'preview'
+                  })
+                }
+                style={{
+                  width: 42,
+                  height: 42,
+                  marginLeft: 6,
+                  borderWidth: 2,
+                  borderColor: '#000000',
+                  backgroundColor: '#FFFFFF',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <Image
+                  source={SHELF_ICONS.restart}
+                  invertInDarkMode={false}
+                  style={{ width: 22, height: 22 }}
+                />
+              </NativeButton>
+
+              <NativeButton
+                accessibilityRole="button"
+                accessibilityLabel="Full Screen Flash Refresh"
+                type={0}
+                active={false}
+                onClicked={() => triggerFlashRefresh()}
+                style={{
+                  width: 42,
+                  height: 42,
+                  marginLeft: 6,
+                  borderWidth: 2,
+                  borderColor: '#000000',
+                  backgroundColor: '#FFFFFF',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <Image
+                  source={SHELF_ICONS.flash}
+                  invertInDarkMode={false}
+                  style={{ width: 20, height: 20 }}
+                />
+              </NativeButton>
+            </View>
+
+            {/* 2. POWER TOOLKIT TAB: Wallpapers, Kalam UI Font, Custom Restart Screen */}
+            {navSection === 'toolkit' ? <PowerPersonalizationToolkit /> : null}
+
+            {/* 3. HOME SCREEN: Masthead + Continue Reading + Desk Switcher + Pinned Folders */}
+            {navSection === 'home' ? (
+              <View style={{ width: '100%' }}>
+                <EditorialHomeMasthead
+                  stats={libraryStats}
+                  vividEnabled={vividEnabled}
+                  palette={palette}
+                  uiFont={uiFont}
+                  fontFamily={fontFamily}
+                  homeBackground={homeBackground}
+                  replaceHome={replaceHome}
+                  onToggleReplaceHome={() => setReplaceHome(!replaceHome)}
+                  onToggleKalam={toggleKalamQuick}
+                  onCycleWallpaper={cycleWallpaperQuick}
+                  onSelectFilter={(target) => {
+                    if (target === '__folders__') {
+                      changeNavSection('folders');
+                    } else {
+                      setFilter(target);
+                      setSelectedAuthor(null);
+                      setPage(0);
+                    }
+                  }}
+                />
+
+                {heroBook ? (
+                  <ContinueReadingSpotlight
+                    book={heroBook}
+                    upNextBooks={upNextBooks}
+                    vividEnabled={vividEnabled}
+                    boldStatusBadges={boldStatusBadges}
+                    fontFamily={fontFamily}
+                    hasWallpaper={hasWallpaper}
+                    highlightObj={highlightObj}
+                    onOpenBook={openBook}
+                    onOpenBookActions={(b) => setSelectedBook(b)}
+                    onOpenVividSheet={() => setSheetOpen(true)}
+                    onOpenFolder={jumpToFolder}
+                  />
+                ) : null}
+
+                <PinnedFoldersRibbon
+                  folders={rootExplorer.folders}
+                  vividEnabled={vividEnabled}
+                  fontFamily={fontFamily}
+                  onOpenFolder={jumpToFolder}
+                  onViewAllFolders={() => changeNavSection('folders')}
+                />
+              </View>
+            ) : null}
+
+            {/* 4. FOLDERS EXPLORER: Breadcrumb Path + Visual 3-Cover Collection Cards */}
+            {navSection === 'folders' ? (
+              <View style={{ width: '100%' }}>
+                <FolderBreadcrumbBar
+                  folderPath={folderPath}
+                  fontFamily={fontFamily}
+                  onNavigatePath={(nextPath) => {
+                    setFolderPath(nextPath);
+                    setPage(0);
+                  }}
+                />
+
+                {activeExplorer && activeExplorer.folders.length > 0 ? (
+                  <View style={{ width: '100%', marginBottom: 8 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: 8
+                      }}
+                    >
+                      <FontText
+                        variant="title"
+                        size={19}
+                        fontFamily={fontFamily}
+                        style={{
+                          color: '#000000',
+                          backgroundColor: '#FFFFFF',
+                          paddingHorizontal: hasWallpaper ? 6 : 0
+                        }}
+                      >
+                        {folderPath ? 'Subfolders' : 'Collections & Folders'} (
+                        {activeExplorer.folders.length})
+                      </FontText>
+                      {folderPath ? (
+                        <NativeButton
+                          accessibilityRole="button"
+                          accessibilityLabel="Up one folder"
+                          type={0}
+                          active={false}
+                          onClicked={() => {
+                            const parent = folderPath.includes('/')
+                              ? folderPath.slice(0, folderPath.lastIndexOf('/'))
+                              : '';
+                            setFolderPath(parent);
+                            setPage(0);
+                          }}
+                          style={{
+                            borderWidth: 2,
+                            borderColor: '#000000',
+                            backgroundColor: '#000000',
+                            paddingHorizontal: 10,
+                            paddingVertical: 4
+                          }}
+                        >
+                          <FontText
+                            size={12}
+                            fontFamily={fontFamily}
+                            style={{
+                              fontWeight: 'bold',
+                              color: '#FFFFFF',
+                              backgroundColor: '#000000'
+                            }}
+                          >
+                            ‹ Up Folder
+                          </FontText>
+                        </NativeButton>
+                      ) : null}
+                    </View>
+
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        marginHorizontal: -6
+                      }}
+                    >
+                      {activeExplorer.folders.map((folder) => (
+                        <VisualCollectionCard
+                          key={folder.path}
+                          folder={folder}
+                          vividEnabled={vividEnabled}
+                          boldStatusBadges={boldStatusBadges}
+                          fontFamily={fontFamily}
+                          onSelect={() => jumpToFolder(folder.path)}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
+            {/* 5. AUTHORS GALLERY (when By Author filter active) */}
+            {authorGroups ? (
+              <View style={{ width: '100%', marginBottom: 14 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 10
+                  }}
+                >
+                  <FontText
+                    variant="title"
+                    size={20}
+                    fontFamily={fontFamily}
                     style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: 8
+                      color: '#000000',
+                      backgroundColor: '#FFFFFF',
+                      paddingHorizontal: hasWallpaper ? 6 : 0
                     }}
                   >
-                    <Text variant="title" size={19} style={{ color: '#000000' }}>
-                      {folderPath ? 'Subfolders' : 'Collections & Folders'} (
-                      {activeExplorer.folders.length})
-                    </Text>
-                    {folderPath ? (
+                    Authors ({authorGroups.length})
+                  </FontText>
+                  <NativeButton
+                    accessibilityRole="button"
+                    accessibilityLabel="Show all books"
+                    type={0}
+                    active={false}
+                    onClicked={() => {
+                      setFilter('all');
+                      setPage(0);
+                    }}
+                    style={{
+                      borderWidth: 2,
+                      borderColor: '#000000',
+                      backgroundColor: '#000000',
+                      paddingHorizontal: 10,
+                      paddingVertical: 4
+                    }}
+                  >
+                    <FontText
+                      size={12}
+                      fontFamily={fontFamily}
+                      style={{
+                        fontWeight: 'bold',
+                        color: '#FFFFFF',
+                        backgroundColor: '#000000'
+                      }}
+                    >
+                      ‹ All Books
+                    </FontText>
+                  </NativeButton>
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    marginHorizontal: -6
+                  }}
+                >
+                  {authorGroups.map((grp) => (
+                    <AuthorSpotlightCard
+                      key={grp.name}
+                      authorGroup={grp}
+                      vividEnabled={vividEnabled}
+                      boldStatusBadges={boldStatusBadges}
+                      fontFamily={fontFamily}
+                      onSelect={() => {
+                        setSelectedAuthor(grp.name);
+                        setPage(0);
+                      }}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {/* 6. BOOK SHELF CONTROLS + PAGINATED COVER / LIST VIEW */}
+            {showBookGrid ? (
+              <View style={{ width: '100%' }}>
+                <View
+                  style={{
+                    width: '100%',
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 10
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                    {selectedAuthor ? (
                       <NativeButton
                         accessibilityRole="button"
-                        accessibilityLabel="Up one folder"
+                        accessibilityLabel="Back to all authors"
                         type={0}
                         active={false}
                         onClicked={() => {
-                          const parent = folderPath.includes('/')
-                            ? folderPath.slice(0, folderPath.lastIndexOf('/'))
-                            : '';
-                          setFolderPath(parent);
+                          setSelectedAuthor(null);
                           setPage(0);
                         }}
                         style={{
@@ -1784,178 +2267,52 @@ export default function ColorShelf() {
                           borderColor: '#000000',
                           backgroundColor: '#000000',
                           paddingHorizontal: 10,
-                          paddingVertical: 4
+                          paddingVertical: 4,
+                          marginRight: 10
                         }}
                       >
-                        <Text
-                          size={12}
+                        <FontText
+                          size={13}
+                          fontFamily={fontFamily}
                           style={{
                             fontWeight: 'bold',
                             color: '#FFFFFF',
                             backgroundColor: '#000000'
                           }}
                         >
-                          ‹ Up Folder
-                        </Text>
+                          ‹ Authors
+                        </FontText>
                       </NativeButton>
                     ) : null}
-                  </View>
 
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      marginHorizontal: -6
-                    }}
-                  >
-                    {activeExplorer.folders.map((folder) => (
-                      <VisualCollectionCard
-                        key={folder.path}
-                        folder={folder}
-                        vividEnabled={vividEnabled}
-                        boldStatusBadges={boldStatusBadges}
-                        onSelect={() => jumpToFolder(folder.path)}
-                      />
-                    ))}
-                  </View>
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-
-          {/* 4. AUTHORS GALLERY */}
-          {authorGroups ? (
-            <View style={{ width: '100%', marginBottom: 14 }}>
-              <Text
-                variant="title"
-                size={20}
-                style={{ color: '#000000', marginBottom: 10 }}
-              >
-                Authors ({authorGroups.length})
-              </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  marginHorizontal: -6
-                }}
-              >
-                {authorGroups.map((grp) => (
-                  <AuthorSpotlightCard
-                    key={grp.name}
-                    authorGroup={grp}
-                    vividEnabled={vividEnabled}
-                    boldStatusBadges={boldStatusBadges}
-                    onSelect={() => {
-                      setSelectedAuthor(grp.name);
-                      setPage(0);
-                    }}
-                  />
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {/* 5. BOOK SHELF CONTROLS + PAGINATED COVER / LIST VIEW */}
-          {showBookGrid ? (
-            <View style={{ width: '100%' }}>
-              <View
-                style={{
-                  width: '100%',
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 10
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                  {selectedAuthor ? (
-                    <NativeButton
-                      accessibilityRole="button"
-                      accessibilityLabel="Back to all authors"
-                      type={0}
-                      active={false}
-                      onClicked={() => {
-                        setSelectedAuthor(null);
-                        setPage(0);
-                      }}
+                    <FontText
+                      variant="title"
+                      size={20}
+                      numberOfLines={1}
+                      fontFamily={fontFamily}
                       style={{
-                        borderWidth: 2,
-                        borderColor: '#000000',
-                        backgroundColor: '#000000',
-                        paddingHorizontal: 10,
-                        paddingVertical: 4,
-                        marginRight: 10
+                        color: '#000000',
+                        backgroundColor: '#FFFFFF',
+                        paddingHorizontal: hasWallpaper ? 6 : 0
                       }}
                     >
-                      <Text
-                        size={13}
-                        style={{
-                          fontWeight: 'bold',
-                          color: '#FFFFFF',
-                          backgroundColor: '#000000'
-                        }}
-                      >
-                        ‹ Authors
-                      </Text>
-                    </NativeButton>
-                  ) : null}
+                      {navSection === 'folders'
+                        ? `${folderPath || 'Root'} (${sortedBooks.length})`
+                        : selectedAuthor
+                          ? selectedAuthor
+                          : navSection === 'comics'
+                            ? 'Comics & Manga'
+                            : 'Recently Opened'}
+                    </FontText>
+                  </View>
 
-                  <Text
-                    variant="title"
-                    size={20}
-                    numberOfLines={1}
-                    style={{ color: '#000000' }}
-                  >
-                    {navSection === 'folders'
-                      ? `${folderPath || 'Root'} (${sortedBooks.length})`
-                      : selectedAuthor
-                        ? selectedAuthor
-                        : navSection === 'comics'
-                          ? 'Comics & Manga'
-                          : 'Recently Opened'}
-                  </Text>
-                </View>
-
-                {/* Sort + Density + Grid/List Controls */}
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <NativeButton
-                    accessibilityRole="button"
-                    accessibilityLabel="Change sort order"
-                    type={0}
-                    active={false}
-                    onClicked={cycleSortMode}
-                    style={{
-                      height: 36,
-                      paddingHorizontal: 10,
-                      borderWidth: 2,
-                      borderColor: '#000000',
-                      backgroundColor: '#FFFFFF',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginRight: 6
-                    }}
-                  >
-                    <Text size={12} style={{ fontWeight: 'bold', color: '#000000' }}>
-                      Sort:{' '}
-                      {sortMode === 'recent'
-                        ? 'Recent'
-                        : sortMode === 'title'
-                          ? 'A–Z'
-                          : 'Progress'}
-                    </Text>
-                  </NativeButton>
-
-                  {viewLayout === 'grid' ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <NativeButton
                       accessibilityRole="button"
-                      accessibilityLabel="Switch cover size"
+                      accessibilityLabel="Change sort order"
                       type={0}
                       active={false}
-                      onClicked={() => {
-                        setGridMode(gridMode === 'gallery' ? 'compact' : 'gallery');
-                        setPage(0);
-                      }}
+                      onClicked={cycleSortMode}
                       style={{
                         height: 36,
                         paddingHorizontal: 10,
@@ -1967,370 +2324,452 @@ export default function ColorShelf() {
                         marginRight: 6
                       }}
                     >
-                      <Text size={12} style={{ fontWeight: 'bold', color: '#000000' }}>
-                        {columns === 2 ? 'Large 2×' : 'Shelf 4×'}
-                      </Text>
+                      <FontText
+                        size={12}
+                        fontFamily={fontFamily}
+                        style={{ fontWeight: 'bold', color: '#000000' }}
+                      >
+                        Sort:{' '}
+                        {sortMode === 'recent'
+                          ? 'Recent'
+                          : sortMode === 'title'
+                            ? 'A–Z'
+                            : 'Progress'}
+                      </FontText>
                     </NativeButton>
-                  ) : null}
 
-                  <NativeButton
-                    accessibilityRole="button"
-                    accessibilityLabel="Grid view"
-                    type={0}
-                    active={false}
-                    onClicked={() => {
-                      setViewLayout('grid');
-                      setPage(0);
-                    }}
-                    style={{
-                      width: 38,
-                      height: 36,
-                      borderWidth: 2,
-                      borderColor: '#000000',
-                      backgroundColor: '#FFFFFF',
-                      borderBottomWidth: viewLayout === 'grid' ? 4 : 2,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginRight: 6
-                    }}
-                  >
-                    <Image
-                      source={SHELF_ICONS.grid}
-                      invertInDarkMode={false}
-                      style={{ width: 20, height: 20 }}
-                    />
-                  </NativeButton>
-
-                  <NativeButton
-                    accessibilityRole="button"
-                    accessibilityLabel="List view"
-                    type={0}
-                    active={false}
-                    onClicked={() => {
-                      setViewLayout('list');
-                      setPage(0);
-                    }}
-                    style={{
-                      width: 38,
-                      height: 36,
-                      borderWidth: 2,
-                      borderColor: '#000000',
-                      backgroundColor: '#FFFFFF',
-                      borderBottomWidth: viewLayout === 'list' ? 4 : 2,
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    <Image
-                      source={SHELF_ICONS.list}
-                      invertInDarkMode={false}
-                      style={{ width: 20, height: 20 }}
-                    />
-                  </NativeButton>
-                </View>
-              </View>
-
-              {/* Quick-Filter Pills on Home / Comics / Author views */}
-              {navSection !== 'folders' ? (
-                <View
-                  style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 14 }}
-                >
-                  {QUICK_FILTERS.map((pill) => {
-                    const active = filter === pill.value;
-                    const pillBg = active
-                      ? vividEnabled
-                        ? palette.primaryAccent
-                        : '#000000'
-                      : '#FFFFFF';
-                    const pillFg = active ? '#FFFFFF' : '#000000';
-                    return (
+                    {viewLayout === 'grid' ? (
                       <NativeButton
-                        key={pill.value}
                         accessibilityRole="button"
-                        accessibilityLabel={`Filter ${pill.label}`}
+                        accessibilityLabel="Switch cover size"
                         type={0}
                         active={false}
                         onClicked={() => {
-                          setFilter(pill.value);
+                          setGridMode(gridMode === 'gallery' ? 'compact' : 'gallery');
                           setPage(0);
                         }}
                         style={{
+                          height: 36,
+                          paddingHorizontal: 10,
                           borderWidth: 2,
                           borderColor: '#000000',
-                          backgroundColor: pillBg,
-                          paddingHorizontal: 12,
-                          paddingVertical: 5,
-                          marginRight: 8,
-                          marginBottom: 6
+                          backgroundColor: '#FFFFFF',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginRight: 6
                         }}
                       >
-                        <Text
-                          size={13}
+                        <FontText
+                          size={12}
+                          fontFamily={fontFamily}
+                          style={{ fontWeight: 'bold', color: '#000000' }}
+                        >
+                          {columns === 2 ? 'Large 2×' : 'Shelf 4×'}
+                        </FontText>
+                      </NativeButton>
+                    ) : null}
+
+                    <NativeButton
+                      accessibilityRole="button"
+                      accessibilityLabel="Grid view"
+                      type={0}
+                      active={false}
+                      onClicked={() => {
+                        setViewLayout('grid');
+                        setPage(0);
+                      }}
+                      style={{
+                        width: 38,
+                        height: 36,
+                        borderWidth: 2,
+                        borderColor: '#000000',
+                        backgroundColor: '#FFFFFF',
+                        borderBottomWidth: viewLayout === 'grid' ? 4 : 2,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginRight: 6
+                      }}
+                    >
+                      <Image
+                        source={SHELF_ICONS.grid}
+                        invertInDarkMode={false}
+                        style={{ width: 20, height: 20 }}
+                      />
+                    </NativeButton>
+
+                    <NativeButton
+                      accessibilityRole="button"
+                      accessibilityLabel="List view"
+                      type={0}
+                      active={false}
+                      onClicked={() => {
+                        setViewLayout('list');
+                        setPage(0);
+                      }}
+                      style={{
+                        width: 38,
+                        height: 36,
+                        borderWidth: 2,
+                        borderColor: '#000000',
+                        backgroundColor: '#FFFFFF',
+                        borderBottomWidth: viewLayout === 'list' ? 4 : 2,
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <Image
+                        source={SHELF_ICONS.list}
+                        invertInDarkMode={false}
+                        style={{ width: 20, height: 20 }}
+                      />
+                    </NativeButton>
+                  </View>
+                </View>
+
+                {navSection !== 'folders' ? (
+                  <View
+                    style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 14 }}
+                  >
+                    {QUICK_FILTERS.map((pill) => {
+                      const active = filter === pill.value;
+                      const pillBg = active
+                        ? vividEnabled
+                          ? palette.primaryAccent
+                          : '#000000'
+                        : '#FFFFFF';
+                      const pillFg = active ? '#FFFFFF' : '#000000';
+                      return (
+                        <NativeButton
+                          key={pill.value}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Filter ${pill.label}`}
+                          type={0}
+                          active={false}
+                          onClicked={() => {
+                            setFilter(pill.value);
+                            setSelectedAuthor(null);
+                            setPage(0);
+                          }}
                           style={{
-                            fontWeight: 'bold',
-                            color: pillFg,
-                            backgroundColor: pillBg
+                            borderWidth: 2,
+                            borderColor: '#000000',
+                            backgroundColor: pillBg,
+                            paddingHorizontal: 12,
+                            paddingVertical: 5,
+                            marginRight: 8,
+                            marginBottom: 6
                           }}
                         >
-                          {pill.label}
-                        </Text>
-                      </NativeButton>
-                    );
-                  })}
-                </View>
-              ) : null}
+                          <FontText
+                            size={13}
+                            fontFamily={fontFamily}
+                            style={{
+                              fontWeight: 'bold',
+                              color: pillFg,
+                              backgroundColor: pillBg
+                            }}
+                          >
+                            {pill.label}
+                          </FontText>
+                        </NativeButton>
+                      );
+                    })}
+                  </View>
+                ) : null}
 
-              {viewLayout === 'list' ? (
-                <View
-                  style={{ width: '100%', borderTopWidth: 2, borderColor: '#000000' }}
-                >
-                  {pagedBooks.map((book) => (
-                    <ShelfListRow
-                      key={book.id}
-                      book={book}
-                      vividEnabled={vividEnabled}
-                      boldStatusBadges={boldStatusBadges}
-                      onOpenBook={openBook}
-                      onOpenBookActions={(b) => setSelectedBook(b)}
-                    />
-                  ))}
-                </View>
-              ) : (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    marginHorizontal: -6,
-                    minHeight: 200
-                  }}
-                >
-                  {pagedBooks.map((book) => (
-                    <ShelfCoverTile
-                      key={book.id}
-                      book={book}
-                      columns={columns}
-                      vividEnabled={vividEnabled}
-                      boldStatusBadges={boldStatusBadges}
-                      onOpenBook={openBook}
-                      onOpenBookActions={(b) => setSelectedBook(b)}
-                    />
-                  ))}
-                </View>
-              )}
-            </View>
-          ) : null}
+                {viewLayout === 'list' ? (
+                  <View
+                    style={{ width: '100%', borderTopWidth: 2, borderColor: '#000000' }}
+                  >
+                    {pagedBooks.map((book) => (
+                      <ShelfListRow
+                        key={book.id}
+                        book={book}
+                        vividEnabled={vividEnabled}
+                        boldStatusBadges={boldStatusBadges}
+                        fontFamily={fontFamily}
+                        onOpenBook={openBook}
+                        onOpenBookActions={(b) => setSelectedBook(b)}
+                      />
+                    ))}
+                  </View>
+                ) : (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      marginHorizontal: -6,
+                      minHeight: 200
+                    }}
+                  >
+                    {pagedBooks.map((book) => (
+                      <ShelfCoverTile
+                        key={book.id}
+                        book={book}
+                        columns={columns}
+                        vividEnabled={vividEnabled}
+                        boldStatusBadges={boldStatusBadges}
+                        fontFamily={fontFamily}
+                        hasWallpaper={hasWallpaper}
+                        onOpenBook={openBook}
+                        onOpenBookActions={(b) => setSelectedBook(b)}
+                      />
+                    ))}
+                  </View>
+                )}
+              </View>
+            ) : null}
 
-          {/* 6. Crisp Bottom E-Ink Status & Page Bar */}
-          <Divider
-            thickness={2}
-            color="#000000"
-            style={{ marginTop: 8, marginBottom: 10 }}
-          />
+            {/* 7. Crisp Bottom E-Ink Status & Page Bar */}
+            <Divider
+              thickness={2}
+              color="#000000"
+              style={{ marginTop: 8, marginBottom: 10 }}
+            />
 
-          <View
-            style={{
-              width: '100%',
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 12
-            }}
-          >
-            <Text size={14} style={{ color: '#000000' }}>
-              {deviceBooks
-                ? `Up to date: ${catalogue.length} books · ${rootExplorer.folders.length} folders`
-                : `Preview edition: ${catalogue.length} sample books · ${rootExplorer.folders.length} folders`}{' '}
-              · {palette.label}
-            </Text>
-
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Rescan Kindle library"
-              disabled={scanning}
-              type={0}
-              active={false}
-              onClicked={scanDeviceLibrary}
-              style={{
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: '#FFFFFF',
-                paddingHorizontal: 12,
-                paddingVertical: 5
-              }}
-            >
-              <Text size={14} style={{ fontWeight: 'bold', color: '#000000' }}>
-                {scanning ? 'Scanning…' : '↻ Refresh'}
-              </Text>
-            </NativeButton>
-          </View>
-
-          {showBookGrid ? (
             <View
               style={{
                 width: '100%',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                alignItems: 'center'
-              }}
-            >
-              <NativeButton
-                accessibilityRole="button"
-                accessibilityLabel="Previous page"
-                disabled={safePage <= 0}
-                type={0}
-                active={false}
-                onClicked={() => setPage(Math.max(0, safePage - 1))}
-                style={{
-                  paddingVertical: 6,
-                  paddingHorizontal: 12,
-                  borderWidth: 2,
-                  borderColor: safePage <= 0 ? '#BBBBBB' : '#000000',
-                  backgroundColor: '#FFFFFF'
-                }}
-              >
-                <Text
-                  size={15}
-                  style={{
-                    fontWeight: 'bold',
-                    color: safePage <= 0 ? '#999999' : '#000000'
-                  }}
-                >
-                  ‹ Previous
-                </Text>
-              </NativeButton>
-
-              <View style={{ alignItems: 'center' }}>
-                <Text size={14} style={{ fontWeight: 'bold', color: '#000000' }}>
-                  Page {safePage + 1} of {totalPages}
-                </Text>
-                <View style={{ flexDirection: 'row', marginTop: 4 }}>
-                  {Array.from({ length: Math.min(totalPages, 7) }, (_, idx) => {
-                    const activeDot = idx === safePage;
-                    const dotColor = activeDot
-                      ? vividEnabled
-                        ? palette.primaryAccent
-                        : '#000000'
-                      : '#CCCCCC';
-                    return (
-                      <View
-                        key={idx}
-                        style={{
-                          width: activeDot ? 14 : 7,
-                          height: 7,
-                          backgroundColor: dotColor,
-                          borderWidth: 1,
-                          borderColor: '#000000',
-                          marginHorizontal: 2
-                        }}
-                      />
-                    );
-                  })}
-                </View>
-              </View>
-
-              <NativeButton
-                accessibilityRole="button"
-                accessibilityLabel="Next page"
-                disabled={safePage >= totalPages - 1}
-                type={0}
-                active={false}
-                onClicked={() => setPage(Math.min(totalPages - 1, safePage + 1))}
-                style={{
-                  paddingVertical: 6,
-                  paddingHorizontal: 12,
-                  borderWidth: 2,
-                  borderColor: safePage >= totalPages - 1 ? '#BBBBBB' : '#000000',
-                  backgroundColor: '#FFFFFF'
-                }}
-              >
-                <Text
-                  size={15}
-                  style={{
-                    fontWeight: 'bold',
-                    color: safePage >= totalPages - 1 ? '#999999' : '#000000'
-                  }}
-                >
-                  Next ›
-                </Text>
-              </NativeButton>
-            </View>
-          ) : null}
-
-          {!hideStorefront ? (
-            <View
-              style={{
-                width: '100%',
-                borderWidth: 2,
-                borderColor: '#000000',
+                alignItems: 'center',
                 backgroundColor: '#FFFFFF',
-                padding: 12,
-                marginTop: 14
+                paddingHorizontal: hasWallpaper ? 8 : 0,
+                paddingVertical: hasWallpaper ? 4 : 0,
+                borderWidth: hasWallpaper ? 2 : 0,
+                borderColor: '#000000',
+                marginBottom: 12
               }}
             >
-              <Text size={13} style={{ color: '#222222' }}>
-                Storefront recommendations enabled (toggle off in Settings → Extensions
-                → Colorsoft Pro).
-              </Text>
+              <FontText size={14} fontFamily={fontFamily} style={{ color: '#000000' }}>
+                {deviceBooks
+                  ? `Up to date: ${catalogue.length} books · ${rootExplorer.folders.length} folders`
+                  : `Preview edition: ${catalogue.length} sample books · ${rootExplorer.folders.length} folders`}{' '}
+                · {uiFont === 'kalam' ? 'Kalam UI' : palette.label}
+              </FontText>
+
+              <NativeButton
+                accessibilityRole="button"
+                accessibilityLabel="Rescan Kindle library"
+                disabled={scanning}
+                type={0}
+                active={false}
+                onClicked={scanDeviceLibrary}
+                style={{
+                  borderWidth: 2,
+                  borderColor: '#000000',
+                  backgroundColor: '#FFFFFF',
+                  paddingHorizontal: 12,
+                  paddingVertical: 5
+                }}
+              >
+                <FontText
+                  size={14}
+                  fontFamily={fontFamily}
+                  style={{ fontWeight: 'bold', color: '#000000' }}
+                >
+                  {scanning ? 'Scanning…' : '↻ Refresh'}
+                </FontText>
+              </NativeButton>
             </View>
-          ) : null}
 
-          {/* Book Actions Modal Dialog */}
-          <Dialog
-            visible={!!selectedBook}
-            title={selectedBook ? selectedBook.title : 'Book actions'}
-            confirmLabel="Open in Kindle Reader"
-            cancelLabel="Close"
-            onConfirm={() => {
-              const target = selectedBook;
-              setSelectedBook(null);
-              if (target) openBook(target, false);
-            }}
-            onCancel={() => setSelectedBook(null)}
-          >
-            {selectedBook ? (
-              <View style={{ marginBottom: 16 }}>
-                <Text size={15} style={{ color: '#000000', marginBottom: 4 }}>
-                  Author: {selectedBook.author}
-                </Text>
-                <Text size={14} style={{ color: '#333333', marginBottom: 12 }}>
-                  Progress: {selectedBook.progress}% · Format:{' '}
-                  {selectedBook.format || 'BOOK'} · Folder:{' '}
-                  {selectedBook.relFolder || selectedBook.folder || 'Unsorted'}
-                </Text>
-
-                <View style={{ marginBottom: 8 }}>
-                  <Button
-                    variant="secondary"
-                    onPress={() => {
-                      const folderTarget =
-                        selectedBook.relFolder || selectedBook.folder || '';
-                      setSelectedBook(null);
-                      jumpToFolder(folderTarget);
+            {showBookGrid ? (
+              <View
+                style={{
+                  width: '100%',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <NativeButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous page"
+                  disabled={safePage <= 0}
+                  type={0}
+                  active={false}
+                  onClicked={() => setPage(Math.max(0, safePage - 1))}
+                  style={{
+                    paddingVertical: 6,
+                    paddingHorizontal: 12,
+                    borderWidth: 2,
+                    borderColor: safePage <= 0 ? '#BBBBBB' : '#000000',
+                    backgroundColor: '#FFFFFF'
+                  }}
+                >
+                  <FontText
+                    size={15}
+                    fontFamily={fontFamily}
+                    style={{
+                      fontWeight: 'bold',
+                      color: safePage <= 0 ? '#999999' : '#000000'
                     }}
                   >
-                    Browse Folder ({selectedBook.folder || 'Unsorted'})
-                  </Button>
+                    ‹ Previous
+                  </FontText>
+                </NativeButton>
+
+                <View
+                  style={{
+                    alignItems: 'center',
+                    backgroundColor: '#FFFFFF',
+                    paddingHorizontal: hasWallpaper ? 8 : 0,
+                    paddingVertical: hasWallpaper ? 2 : 0
+                  }}
+                >
+                  <FontText
+                    size={14}
+                    fontFamily={fontFamily}
+                    style={{ fontWeight: 'bold', color: '#000000' }}
+                  >
+                    Page {safePage + 1} of {totalPages}
+                  </FontText>
+                  <View style={{ flexDirection: 'row', marginTop: 4 }}>
+                    {Array.from({ length: Math.min(totalPages, 7) }, (_, idx) => {
+                      const activeDot = idx === safePage;
+                      const dotColor = activeDot
+                        ? vividEnabled
+                          ? palette.primaryAccent
+                          : '#000000'
+                        : '#CCCCCC';
+                      return (
+                        <View
+                          key={idx}
+                          style={{
+                            width: activeDot ? 14 : 7,
+                            height: 7,
+                            backgroundColor: dotColor,
+                            borderWidth: 1,
+                            borderColor: '#000000',
+                            marginHorizontal: 2
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
                 </View>
 
-                {selectedBook.path ? (
-                  <Button
-                    variant="secondary"
-                    onPress={() => {
-                      const target = selectedBook;
-                      setSelectedBook(null);
-                      openBook(target, true);
+                <NativeButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Next page"
+                  disabled={safePage >= totalPages - 1}
+                  type={0}
+                  active={false}
+                  onClicked={() => setPage(Math.min(totalPages - 1, safePage + 1))}
+                  style={{
+                    paddingVertical: 6,
+                    paddingHorizontal: 12,
+                    borderWidth: 2,
+                    borderColor: safePage >= totalPages - 1 ? '#BBBBBB' : '#000000',
+                    backgroundColor: '#FFFFFF'
+                  }}
+                >
+                  <FontText
+                    size={15}
+                    fontFamily={fontFamily}
+                    style={{
+                      fontWeight: 'bold',
+                      color: safePage >= totalPages - 1 ? '#999999' : '#000000'
                     }}
                   >
-                    Open in KOReader
-                  </Button>
-                ) : null}
+                    Next ›
+                  </FontText>
+                </NativeButton>
               </View>
             ) : null}
-          </Dialog>
 
-          <VividControlSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} />
-          <FlashRefreshOverlay />
-        </ScrollView>
+            {!hideStorefront ? (
+              <View
+                style={{
+                  width: '100%',
+                  borderWidth: 2,
+                  borderColor: '#000000',
+                  backgroundColor: '#FFFFFF',
+                  padding: 12,
+                  marginTop: 14
+                }}
+              >
+                <FontText
+                  size={13}
+                  fontFamily={fontFamily}
+                  style={{ color: '#222222' }}
+                >
+                  Storefront recommendations enabled (toggle off in Settings →
+                  Extensions → Colorsoft Pro).
+                </FontText>
+              </View>
+            ) : null}
+
+            {/* Book Actions Modal Dialog */}
+            <Dialog
+              visible={!!selectedBook}
+              title={selectedBook ? selectedBook.title : 'Book actions'}
+              confirmLabel="Open in Kindle Reader"
+              cancelLabel="Close"
+              onConfirm={() => {
+                const target = selectedBook;
+                setSelectedBook(null);
+                if (target) openBook(target, false);
+              }}
+              onCancel={() => setSelectedBook(null)}
+            >
+              {selectedBook ? (
+                <View style={{ marginBottom: 16 }}>
+                  <FontText
+                    size={15}
+                    fontFamily={fontFamily}
+                    style={{ color: '#000000', marginBottom: 4 }}
+                  >
+                    Author: {selectedBook.author}
+                  </FontText>
+                  <FontText
+                    size={14}
+                    fontFamily={fontFamily}
+                    style={{ color: '#333333', marginBottom: 12 }}
+                  >
+                    Progress: {selectedBook.progress}% · Format:{' '}
+                    {selectedBook.format || 'BOOK'} · Folder:{' '}
+                    {selectedBook.relFolder || selectedBook.folder || 'Unsorted'}
+                  </FontText>
+
+                  <View style={{ marginBottom: 8 }}>
+                    <Button
+                      variant="secondary"
+                      onPress={() => {
+                        const folderTarget =
+                          selectedBook.relFolder || selectedBook.folder || '';
+                        setSelectedBook(null);
+                        jumpToFolder(folderTarget);
+                      }}
+                    >
+                      Browse Folder ({selectedBook.folder || 'Unsorted'})
+                    </Button>
+                  </View>
+
+                  {selectedBook.path ? (
+                    <Button
+                      variant="secondary"
+                      onPress={() => {
+                        const target = selectedBook;
+                        setSelectedBook(null);
+                        openBook(target, true);
+                      }}
+                    >
+                      Open in KOReader
+                    </Button>
+                  ) : null}
+                </View>
+              ) : null}
+            </Dialog>
+
+            <VividControlSheet
+              visible={sheetOpen}
+              onClose={() => setSheetOpen(false)}
+            />
+            <CustomRestartSplashOverlay />
+            <FlashRefreshOverlay />
+          </ScrollView>
+        </View>
       </KindleView>
     </KindleProvider>
   );

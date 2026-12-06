@@ -15,10 +15,12 @@ import ColorShelf from './ColorShelf';
 import {
   CalibrationStrip,
   ColorsoftSettingsPage,
+  CustomRestartSplashOverlay,
   FlashRefreshOverlay,
-  HighlightPalettePicker
+  HighlightPalettePicker,
+  PowerPersonalizationToolkit
 } from './VividTools';
-import { JEWEL_TONES, THEME_PRESETS, resolvePalette } from './palette';
+import { THEME_PRESETS, resolvePalette, resolveUiFontFamily } from './palette';
 
 function VividQuickStudio() {
   const extension = useExtension();
@@ -28,10 +30,12 @@ function VividQuickStudio() {
     'highlightSwatch',
     'sunburst-amber'
   );
+  const [uiFont] = useSetting('uiFont', 'ember');
   const triggerFlashRefresh = useAction('flash-refresh');
   const [flashing, setFlashing] = useState(false);
 
   const palette = resolvePalette(vividEnabled, themePreset);
+  const fontFamily = resolveUiFontFamily(uiFont);
 
   function handleFlash() {
     if (flashing) return;
@@ -71,11 +75,11 @@ function VividQuickStudio() {
             }}
           >
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text variant="title" size={26} style={{ color: '#000000' }}>
-                Colorsoft Vivid UI
+              <Text variant="title" size={26} style={{ color: '#000000', fontFamily }}>
+                Colorsoft Power Toolkit
               </Text>
-              <Text size={14} style={{ color: palette.mutedInk }}>
-                Quick Settings Studio · Firmware 5.20.3 (kindlehf)
+              <Text size={14} style={{ color: palette.mutedInk, fontFamily }}>
+                UI Font · Home Wallpapers · Custom Restart · Firmware 5.20.3
               </Text>
             </View>
             <Button
@@ -89,6 +93,8 @@ function VividQuickStudio() {
               ColorShelf
             </Button>
           </View>
+
+          <PowerPersonalizationToolkit compact />
 
           <View
             style={{
@@ -118,16 +124,16 @@ function VividQuickStudio() {
               borderWidth: 2,
               borderColor: '#000000',
               backgroundColor: '#FFFFFF',
-              padding: 14,
+              padding: 16,
               marginBottom: 16
             }}
           >
             <Text
               variant="title"
-              size={18}
-              style={{ color: '#000000', marginBottom: 6 }}
+              size={19}
+              style={{ color: '#000000', marginBottom: 8, fontFamily }}
             >
-              Colorsoft Theme Preset
+              Kaleido 3 Color Theme Presets
             </Text>
             <RadioGroup
               disabled={!vividEnabled}
@@ -145,52 +151,18 @@ function VividQuickStudio() {
             onSelectSwatch={(id) => setHighlightSwatch(id)}
             vividEnabled={vividEnabled}
             palette={palette}
+            fontFamily={fontFamily}
           />
-
-          <View
-            style={{
-              width: '100%',
-              borderWidth: 2,
-              borderColor: '#000000',
-              backgroundColor: JEWEL_TONES.royalBlue,
-              padding: 14,
-              marginBottom: 16
-            }}
-          >
-            <Text
-              variant="title"
-              size={18}
-              style={{
-                color: '#FFFFFF',
-                backgroundColor: JEWEL_TONES.royalBlue,
-                marginBottom: 4
-              }}
-            >
-              Clear Residual Kaleido 3 Color Ghosting
-            </Text>
-            <Text
-              size={14}
-              style={{
-                color: '#FFFFFF',
-                backgroundColor: JEWEL_TONES.royalBlue,
-                marginBottom: 10
-              }}
-            >
-              Triggers a full-panel waveform flash refresh (`eips -f -c` + `winmgr`) to
-              purge CFA pigment remnants after comics or graphic novels.
-            </Text>
-            <Button variant="secondary" disabled={flashing} onPress={handleFlash}>
-              {flashing ? 'Refreshing Panel…' : 'Full Screen Flash Refresh'}
-            </Button>
-          </View>
 
           <Divider thickness={2} color="#000000" style={{ marginVertical: 8 }} />
           <CalibrationStrip
             palette={palette}
             onFlashRefresh={handleFlash}
             flashing={flashing}
+            fontFamily={fontFamily}
           />
 
+          <CustomRestartSplashOverlay />
           <FlashRefreshOverlay />
         </ScrollView>
       </KindleView>
@@ -203,9 +175,18 @@ export function activate(extension) {
   extension.icons.add({ id: 'vivid-on', path: 'assets/vivid-on.svg' });
   extension.icons.add({ id: 'flash-refresh', path: 'assets/flash-refresh.svg' });
   extension.icons.add({ id: 'colorshelf', path: 'assets/colorshelf.svg' });
+  extension.icons.add({ id: 'restart', path: 'assets/restart.svg' });
+  extension.icons.add({ id: 'toolkit', path: 'assets/toolkit.svg' });
 
-  // Hide the floating center book cover over the footer when `hideFloatingBook` is on
-  // so 3+ footer tabs (Home | Library | ColorShelf) never collide with the thumbnail!
+  // Ensure bundled Kalam TTF fonts are mirrored to /mnt/us/fonts on boot
+  if (typeof extension.exec === 'function') {
+    extension
+      .exec(['/bin/sh', `${extension.root}/system-customizer.sh`, 'install-fonts'], {
+        timeout: 8
+      })
+      .catch(() => {});
+  }
+
   function syncFloatingBookHide() {
     extension.tabs.remove('hide-chrome.lastBook.button');
     if (extension.settings.get('hideFloatingBook', true)) {
@@ -214,7 +195,7 @@ export function activate(extension) {
   }
   syncFloatingBookHide();
 
-  // 1. Register storefront-free ColorShelf launcher tab in the main Kindle nav bar
+  // 1. Register ColorShelf launcher tab in the main Kindle nav bar
   const colorShelfTabId = extension.tabs.add({
     id: 'colorshelf',
     title: extension.options.tabTitle || 'ColorShelf',
@@ -225,10 +206,10 @@ export function activate(extension) {
     'app://com.lab126.KPPMainApp/?view=KPP_MOD_' +
     colorShelfTabId.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
 
-  // Hidden route for the rich Quick Settings Vivid UI studio
+  // Dedicated Power Toolkit & Vivid Studio route
   const studioTabId = extension.tabs.add({
     id: 'vivid-studio',
-    title: 'Colorsoft Vivid UI',
+    title: 'Colorsoft Power Toolkit',
     component: VividQuickStudio,
     footer: false
   });
@@ -236,7 +217,6 @@ export function activate(extension) {
     'app://com.lab126.KPPMainApp/?view=KPP_MOD_' +
     studioTabId.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
 
-  // Sync stock Home feed replacement when `replaceHome` is active
   function syncHomeReplacement() {
     extension.home.remove('colorshelf-home');
     if (extension.settings.get('replaceHome', false)) {
@@ -260,6 +240,16 @@ export function activate(extension) {
   });
 
   extension.actions.add({
+    id: 'toggle-kalam-font',
+    run: async () => {
+      const cur = extension.settings.get('uiFont', 'ember');
+      const next = cur === 'kalam' ? 'ember' : 'kalam';
+      await extension.settings.set('uiFont', next);
+      return { uiFont: next };
+    }
+  });
+
+  extension.actions.add({
     id: 'open-vivid-studio',
     run: async () => {
       await extension.events.emit('colorsoft:open-vivid-sheet', {
@@ -267,6 +257,17 @@ export function activate(extension) {
       });
       extension.navigate(studioRoute);
       return { opened: studioRoute };
+    }
+  });
+
+  extension.actions.add({
+    id: 'custom-restart-ui',
+    run: async () => {
+      extension.navigate(studioRoute);
+      setTimeout(() => {
+        extension.events.emit('colorsoft:trigger-restart-screen', { mode: 'ui' });
+      }, 150);
+      return { restarting: true };
     }
   });
 
@@ -285,12 +286,12 @@ export function activate(extension) {
     }
   });
 
-  // 3. Quick Settings control tiles
+  // 3. Quick Settings control tiles (1-swipe access from anywhere on Kindle!)
   extension.quickSettings.add({
     id: 'vivid-ui',
-    title: 'Colorsoft Vivid UI',
-    icon: 'colorsoft-pro:vivid-off',
-    iconOn: 'colorsoft-pro:vivid-on',
+    title: 'Colorsoft Toolkit',
+    icon: 'colorsoft-pro:toolkit',
+    iconOn: 'colorsoft-pro:toolkit',
     action: 'open-vivid-studio',
     close: true,
     order: 1,
@@ -302,18 +303,29 @@ export function activate(extension) {
   });
 
   extension.quickSettings.add({
-    id: 'vivid-master-toggle',
-    title: 'Vivid Theme',
+    id: 'kalam-font-toggle',
+    title: 'Kalam UI Font',
     icon: 'colorsoft-pro:vivid-off',
     iconOn: 'colorsoft-pro:vivid-on',
-    action: 'toggle-vivid-ui',
+    action: 'toggle-kalam-font',
     close: false,
     order: 2,
-    value: () => !!extension.settings.get('vividEnabled', true),
+    value: () => extension.settings.get('uiFont', 'ember') === 'kalam',
     subscribe: (listener) =>
       extension.settings.subscribe(({ key }) => {
-        if (key === 'vividEnabled') listener();
+        if (key === 'uiFont') listener();
       })
+  });
+
+  extension.quickSettings.add({
+    id: 'custom-restart-tile',
+    title: 'Fast Restart',
+    icon: 'colorsoft-pro:restart',
+    iconOn: 'colorsoft-pro:restart',
+    action: 'custom-restart-ui',
+    close: true,
+    order: 3,
+    value: () => false
   });
 
   extension.quickSettings.add({
@@ -323,7 +335,7 @@ export function activate(extension) {
     iconOn: 'colorsoft-pro:flash-refresh',
     action: 'flash-refresh',
     close: true,
-    order: 3,
+    order: 4,
     value: () => false
   });
 
@@ -350,7 +362,7 @@ export function activate(extension) {
       })
   });
 
-  // 4. Settings -> Extensions -> Colorsoft Pro submenu + three-dot menu shortcut
+  // 4. Settings -> Extensions -> Colorsoft Pro + top-bar & three-dot shortcuts
   extension.settingsPages.add({
     id: 'settings',
     title: 'Colorsoft Pro',
@@ -361,7 +373,7 @@ export function activate(extension) {
 
   extension.menuItems.add({
     id: 'vivid-studio-menu',
-    title: 'Colorsoft Vivid UI Tools',
+    title: 'Colorsoft Power Toolkit',
     uri: studioRoute,
     order: 5
   });
@@ -378,5 +390,5 @@ export function activate(extension) {
     if (key === 'hideFloatingBook') syncFloatingBookHide();
   });
 
-  extension.log('Colorsoft Pro v1.4.0 activated for firmware 5.20.3 (kindlehf)');
+  extension.log('Colorsoft Pro v1.5.0 activated for firmware 5.20.3 (kindlehf)');
 }

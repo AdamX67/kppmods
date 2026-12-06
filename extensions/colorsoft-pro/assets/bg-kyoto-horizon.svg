@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1080" viewBox="0 0 800 1080" fill="none">
+  <rect width="800" height="1080" fill="#FFFFFF"/>
+  <!-- Soft Watercolor Horizon Wash at Top & Bottom -->
+  <path d="M0 0H800V128C620 156 440 94 260 128C140 150 60 132 0 112V0Z" fill="#B8DCFF"/>
+  <path d="M0 1080H800V956C640 930 460 986 280 950C150 924 70 948 0 968V1080Z" fill="#FFE066"/>
+  <path d="M520 1080H800V992C700 976 600 1012 520 1080Z" fill="#FFC6D0"/>
+  <circle cx="718" cy="64" r="24" fill="#FFE066" stroke="#000000" stroke-width="2.5"/>
+</svg>
