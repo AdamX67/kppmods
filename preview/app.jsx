@@ -25,6 +25,12 @@ import {
 import './style.css';
 
 const profiles = {
+  colorsoft: {
+    title: 'Kindle Colorsoft (Kaleido 3)',
+    width: 632,
+    height: 840,
+    pixels: '1264 × 1680 · Kaleido 3'
+  },
   pw5: { title: 'Paperwhite 5', width: 632, height: 840, pixels: '1236 × 1648' },
   kt6: { title: 'Kindle 2024', width: 600, height: 810, pixels: '1072 × 1448' },
   scribe: { title: 'Kindle Scribe', width: 760, height: 1013, pixels: '1860 × 2480' }
@@ -370,7 +376,10 @@ function Workbench() {
           <span>Workbench</span>
         </div>
         <span className="local-label">
-          <i /> Local preview
+          <i /> Local preview ·{' '}
+          <a href="/downloads" style={{ color: '#0044CC', fontWeight: 600 }}>
+            Download .ipk (5.20.3)
+          </a>
         </span>
       </header>
       <main className="workspace">
@@ -407,6 +416,7 @@ function Workbench() {
               <option>5.16.2.1.1</option>
               <option>5.18.6</option>
               <option>5.20.1</option>
+              <option>5.20.3</option>
             </select>
           </label>
           <label className="field">
@@ -633,7 +643,7 @@ export function start(packageEntries) {
   configureViewport({ width: profile.width, height: profile.height - 94 });
   initialize(
     packageEntries,
-    localStorage.getItem('kppmods:preview:firmware') || '5.18.6'
+    localStorage.getItem('kppmods:preview:firmware') || '5.20.3'
   );
   ReactDOM.render(<Workbench />, document.getElementById('root'));
 }

@@ -4,6 +4,7 @@
   "scripts": {
     "build:host": "node tools/build/build-host.cjs",
     "build:toolkit": "node tools/build/build-toolkit.cjs",
+    "build:colorsoft": "python3 tools/packaging/build-colorsoft-dist.py",
     "dev": "node preview/server.mjs",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",

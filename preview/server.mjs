@@ -17,19 +17,20 @@ const { values } = parseArgs({
     package: { type: 'string', multiple: true },
     'packages-dir': { type: 'string', default: path.join(root, 'extensions') },
     toolkit: { type: 'string' },
+    host: { type: 'string', default: '0.0.0.0' },
     port: { type: 'string', default: '4173' },
-    profile: { type: 'string', default: 'pw5' },
+    profile: { type: 'string', default: 'colorsoft' },
     help: { type: 'boolean' }
   }
 });
 if (values.help) {
   console.log(
-    'npm run dev -- [--package launcher] [--packages-dir PATH] [--toolkit PATH] [--profile pw5|kt6|scribe] [--port 4173]'
+    'npm run dev -- [--package launcher] [--packages-dir PATH] [--toolkit PATH] [--profile colorsoft|pw5|kt6|scribe] [--port 4173]'
   );
   process.exit(0);
 }
 const toolkit = toolkitSource(values.toolkit);
-if (!['pw5', 'kt6', 'scribe'].includes(values.profile))
+if (!['colorsoft', 'pw5', 'kt6', 'scribe'].includes(values.profile))
   throw Error('Unknown profile: ' + values.profile);
 const packageDirectory = fs.realpathSync(values['packages-dir']);
 const clients = new Set();
@@ -68,6 +69,7 @@ function readPackages() {
   }
   (
     values.package || [
+      'colorsoft-pro',
       'launcher',
       'mod-manager',
       'quick-settings',
@@ -255,6 +257,47 @@ const server = http.createServer((request, response) => {
     }
     return;
   }
+  const resolveArtifactDir = () => {
+    const distDir = path.join(root, 'dist');
+    if (fs.existsSync(distDir)) return distDir;
+    return path.join(root, 'releases', 'colorsoft-pro');
+  };
+  if (url.pathname === '/downloads' || url.pathname === '/downloads/') {
+    const distDir = resolveArtifactDir();
+    const items = fs.existsSync(distDir)
+      ? fs
+          .readdirSync(distDir)
+          .sort()
+          .map((file) => {
+            const stat = fs.statSync(path.join(distDir, file));
+            return `<li><a href="/downloads/${encodeURIComponent(file)}" download>${file}</a> <small>(${(stat.size / 1024).toFixed(1)} KB)</small></li>`;
+          })
+          .join('')
+      : '<li>No dist artifacts built yet. Run <code>npm run build:colorsoft</code>.</li>';
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Colorsoft Pro Downloads</title><body style="font-family:system-ui,sans-serif;max-width:680px;margin:24px auto;padding:0 16px;line-height:1.6"><h1>Colorsoft Pro — 5.20.3 (kindlehf) Downloads</h1><p><a href="/">← Back to Live Kindle Colorsoft Preview</a></p><ul>${items}</ul></body>`
+    );
+    return;
+  }
+  if (url.pathname.startsWith('/downloads/')) {
+    try {
+      const distDir = fs.realpathSync(resolveArtifactDir());
+      const requested = decodeURIComponent(url.pathname.slice('/downloads/'.length));
+      const target = fs.realpathSync(path.resolve(distDir, requested));
+      const rel = path.relative(distDir, target);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel))
+        throw Error('Invalid download path');
+      response.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${path.basename(target)}"`
+      });
+      response.end(fs.readFileSync(target));
+    } catch {
+      response.writeHead(404).end('Artifact not found');
+    }
+    return;
+  }
   if (url.pathname === '/') {
     response.writeHead(200, { 'Content-Type': 'text/html' });
     response.end(fs.readFileSync(path.join(directory, 'index.html')));
@@ -268,8 +311,10 @@ const server = http.createServer((request, response) => {
     response.end(files.get(name));
   } else response.writeHead(503).end(errors.join('\n') || 'Not found');
 });
-server.listen(Number(values.port), '127.0.0.1', () =>
-  console.log(`KPPMods workbench: http://127.0.0.1:${values.port} (local simulation)`)
+server.listen(Number(values.port), values.host, () =>
+  console.log(
+    `KPPMods workbench: http://${values.host}:${values.port} (local simulation)`
+  )
 );
 async function stop() {
   for (const client of clients) client.end();

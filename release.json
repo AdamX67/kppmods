@@ -27,7 +27,8 @@
     "fake-registration",
     "antidox",
     "hide-help",
-    "hide-legal"
+    "hide-legal",
+    "colorsoft-pro"
   ],
   "targets": {
     "kindlepw2": {
