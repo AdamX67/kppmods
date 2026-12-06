@@ -1,0 +1,6 @@
+2df5435dab21164b482d74fd5b0aed280c23cd2306a41cf4a9c0054a06d6a044  kppmods-colorsoft-pro_1.0.0_kindlehf.ipk
+ae32b30df100abf6f25490030b1843dc4388782fd9900ab3ce46e91f3d3499d5  kppmods-colorsoft-pro-ui-only_1.0.0_kindlehf.ipk
+173e33bd73d2f688da6f2eac192df86b4482e0fa1ef163fef53795f7ac03b859  colorsoft-pro_1.0.0_full-kindlehf-bundle.tar.gz
+e918139ca4a3f5d4bba437880daeefc30c041a433bcda3db65691077a76af990  colorsoft-pro_1.0.0_ui-only-bundle.tar.gz
+f28976d3af71c67d076287069f9084b00add3df47e7ea4c18ad8c32ec8a1675a  colorsoft-pro-ui.bundle.js
+66aa77a62347319f9e7c6140c6a2935199ac10d60a3626b8fb2b713a061aa6d0  libkppmods-colorsoft-pro.so
