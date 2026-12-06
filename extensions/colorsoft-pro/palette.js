@@ -9,16 +9,20 @@ import iconGridView from './assets/grid-view.svg';
 import iconListView from './assets/list-view.svg';
 import iconPalette from './assets/palette.svg';
 import iconFlash from './assets/flash-refresh.svg';
+import iconFolder from './assets/folder.svg';
+import iconHomeSpark from './assets/home-spark.svg';
 
 export const SHELF_ICONS = Object.freeze({
   grid: iconGridView,
   list: iconListView,
   palette: iconPalette,
-  flash: iconFlash
+  flash: iconFlash,
+  folder: iconFolder,
+  homeSpark: iconHomeSpark
 });
 
 export const SHELF_NAV_TABS = Object.freeze([
-  { value: 'recent', label: 'Recent' },
+  { value: 'home', label: 'Home' },
   { value: 'folders', label: 'Folders' },
   { value: 'comics', label: 'Comics' },
   { value: 'authors', label: 'Authors' }
@@ -189,7 +193,9 @@ export const LIBRARY_BOOKS = Object.freeze([
     id: 'chromatic-atlas',
     title: 'The Chromatic Atlas of Cartography',
     author: 'Elena Vance & K. Takahashi',
-    folder: 'Reference',
+    folder: 'Cartography',
+    relFolder: 'Reference/Cartography',
+    format: 'KFX',
     status: 'Reading',
     category: 'book',
     progress: 68,
@@ -203,7 +209,9 @@ export const LIBRARY_BOOKS = Object.freeze([
     id: 'orbital-rail-vol4',
     title: 'Orbital Railworks · Vol. 4',
     author: 'Haruto Sato',
-    folder: 'Manga',
+    folder: 'Sci-Fi',
+    relFolder: 'Manga/Sci-Fi',
+    format: 'CBZ',
     status: 'Reading',
     category: 'comics',
     progress: 45,
@@ -217,7 +225,9 @@ export const LIBRARY_BOOKS = Object.freeze([
     id: 'alpine-flora',
     title: 'Field Guide to Taiwan Alpine Flora',
     author: 'Dr. Mei-Ling Chen',
-    folder: 'Reference',
+    folder: 'Botany',
+    relFolder: 'Reference/Botany',
+    format: 'AZW3',
     status: 'Up Next',
     category: 'book',
     progress: 0,
@@ -231,7 +241,9 @@ export const LIBRARY_BOOKS = Object.freeze([
     id: 'prism-city-omnibus',
     title: 'Prism City Detective · Omnibus',
     author: 'Marco Bellini',
-    folder: 'Comics',
+    folder: 'Noir',
+    relFolder: 'Comics/Noir',
+    format: 'CBZ',
     status: 'Up Next',
     category: 'comics',
     progress: 12,
@@ -246,6 +258,8 @@ export const LIBRARY_BOOKS = Object.freeze([
     title: 'Interaction of Pigment & Light',
     author: 'Josef & Anni Archive',
     folder: 'Art & Design',
+    relFolder: 'Art & Design',
+    format: 'EPUB',
     status: 'Finished',
     category: 'book',
     progress: 100,
@@ -259,7 +273,9 @@ export const LIBRARY_BOOKS = Object.freeze([
     id: 'kaleido-sketchbook',
     title: 'Kyoto Watercolor Tramways',
     author: 'Aoi Nakamura',
-    folder: 'Manga',
+    folder: 'Slice of Life',
+    relFolder: 'Manga/Slice of Life',
+    format: 'PDF',
     status: 'Finished',
     category: 'comics',
     progress: 100,

@@ -239,7 +239,7 @@ export function activate(extension) {
   // Sync stock Home feed replacement when `replaceHome` is active
   function syncHomeReplacement() {
     extension.home.remove('colorshelf-home');
-    if (extension.settings.get('replaceHome', true)) {
+    if (extension.settings.get('replaceHome', false)) {
       extension.home.add({
         id: 'colorshelf-home',
         component: ColorShelf,
@@ -378,5 +378,5 @@ export function activate(extension) {
     if (key === 'hideFloatingBook') syncFloatingBookHide();
   });
 
-  extension.log('Colorsoft Pro v1.1.0 activated for firmware 5.20.3 (kindlehf)');
+  extension.log('Colorsoft Pro v1.4.0 activated for firmware 5.20.3 (kindlehf)');
 }

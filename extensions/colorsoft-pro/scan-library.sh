@@ -1,6 +1,7 @@
 #!/bin/sh
 # Scan /var/local/cc.db (Kindle Content Catalog) and /mnt/us/documents for
-# real local books, comics, manga, PDFs, EPUBs, folders, authors, and last-opened times.
+# real local books, comics, manga, PDFs, EPUBs, nested folder paths, authors,
+# formats, and last-opened timestamps.
 # Outputs a clean JSON array; never fails even if sqlite3 or cc.db is absent.
 
 printf '['
@@ -8,6 +9,36 @@ first=1
 
 esc() {
   printf '%s' "$1" | tr '\r\n\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+compute_rel_folder() {
+  p=$(printf '%s' "$1" | sed 's#^/mnt/base-us/#/mnt/us/#')
+  dir=$(dirname "$p")
+  case "$dir" in
+    /mnt/us/documents)
+      printf 'Unsorted'
+      ;;
+    /mnt/us/documents/*)
+      printf '%s' "${dir#/mnt/us/documents/}"
+      ;;
+    /mnt/us/*)
+      printf '%s' "${dir#/mnt/us/}"
+      ;;
+    *)
+      b=$(basename "$dir")
+      [ -n "$b" ] && printf '%s' "$b" || printf 'Unsorted'
+      ;;
+  esac
+}
+
+compute_format() {
+  loc="$1"
+  ext="${loc##*.}"
+  if [ "$ext" = "$loc" ] || [ -z "$ext" ]; then
+    printf 'BOOK'
+  else
+    printf '%s' "$ext" | tr 'a-z' 'A-Z'
+  fi
 }
 
 emit_item() {
@@ -21,14 +52,16 @@ emit_item() {
   cde_key="$8"
   cde_type="$9"
   folder="${10}"
-  last_ts="${11}"
+  rel_folder="${11}"
+  fmt="${12}"
+  last_ts="${13}"
 
   if [ "$first" -eq 0 ]; then
     printf ','
   fi
   first=0
 
-  printf '{"id":"%s","title":"%s","author":"%s","path":"%s","progress":%s,"category":"%s","cover":"%s","cdeKey":"%s","cdeType":"%s","folder":"%s","lastAccess":%s}' \
+  printf '{"id":"%s","title":"%s","author":"%s","path":"%s","progress":%s,"category":"%s","cover":"%s","cdeKey":"%s","cdeType":"%s","folder":"%s","relFolder":"%s","format":"%s","lastAccess":%s}' \
     "$(esc "$id")" \
     "$(esc "$title")" \
     "$(esc "$author")" \
@@ -39,6 +72,8 @@ emit_item() {
     "$(esc "$cde_key")" \
     "$(esc "$cde_type")" \
     "$(esc "$folder")" \
+    "$(esc "$rel_folder")" \
+    "$(esc "$fmt")" \
     "${last_ts:-0}"
 }
 
@@ -46,7 +81,7 @@ emit_item() {
 #    Keep exact `p_location` so Kindle's reader never shows "item has been removed".
 if command -v sqlite3 >/dev/null 2>&1 && [ -r /var/local/cc.db ]; then
   sqlite3 -separator '|' /var/local/cc.db \
-    "SELECT p_uuid, COALESCE(p_titles_0_nominal,''), COALESCE(p_authors_0_nominal,''), COALESCE(p_location,''), COALESCE(p_percentFinished,0), COALESCE(p_cdeKey,''), COALESCE(p_cdeType,''), COALESCE(p_mimeType,''), COALESCE(p_thumbnail,''), COALESCE(p_lastAccess,0) FROM Entries WHERE p_isArchived=0 AND p_type NOT LIKE '%Collection%' AND (p_location LIKE '/mnt/us/%' OR p_location LIKE '/mnt/base-us/%') AND p_location NOT LIKE '%.sh' AND p_location NOT LIKE '%.sdr%' ORDER BY p_lastAccess DESC LIMIT 96;" 2>/dev/null |
+    "SELECT p_uuid, COALESCE(p_titles_0_nominal,''), COALESCE(p_authors_0_nominal,''), COALESCE(p_location,''), COALESCE(p_percentFinished,0), COALESCE(p_cdeKey,''), COALESCE(p_cdeType,''), COALESCE(p_mimeType,''), COALESCE(p_thumbnail,''), COALESCE(p_lastAccess,0) FROM Entries WHERE p_isArchived=0 AND p_type NOT LIKE '%Collection%' AND (p_location LIKE '/mnt/us/%' OR p_location LIKE '/mnt/base-us/%') AND p_location NOT LIKE '%.sh' AND p_location NOT LIKE '%.sdr%' ORDER BY p_lastAccess DESC LIMIT 120;" 2>/dev/null |
   while IFS='|' read -r uuid title author raw_loc pct cde_key cde_type mime thumb last_ts; do
     [ -n "$raw_loc" ] || continue
     check_loc=$(printf '%s' "$raw_loc" | sed 's#^/mnt/base-us/#/mnt/us/#')
@@ -56,8 +91,10 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -r /var/local/cc.db ]; then
       title="${base%.*}"
     fi
     [ -n "$author" ] || author="Unknown Author"
-    folder_name=$(basename "$(dirname "$check_loc")")
-    [ -n "$folder_name" ] || folder_name="documents"
+    rel_folder=$(compute_rel_folder "$check_loc")
+    folder_name=$(basename "$rel_folder")
+    [ -n "$folder_name" ] || folder_name="Unsorted"
+    fmt=$(compute_format "$check_loc")
     case "$raw_loc|$mime" in
       *.cbz*|*.cbr*|*.pdf*|*comic*|*Manga*|*manga*|*Comic*|*application/pdf*) cat="comics" ;;
       *) cat="book" ;;
@@ -80,13 +117,13 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -r /var/local/cc.db ]; then
         fi
       done
     fi
-    printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
-      "$uuid" "$title" "$author" "$raw_loc" "$pct_int" "$cat" "$cover_uri" "$cde_key" "$cde_type" "$folder_name" "$ts_int"
+    printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+      "$uuid" "$title" "$author" "$raw_loc" "$pct_int" "$cat" "$cover_uri" "$cde_key" "$cde_type" "$folder_name" "$rel_folder" "$fmt" "$ts_int"
   done > /tmp/colorsoft_cc_scan.$$ 2>/dev/null || true
 
   if [ -s /tmp/colorsoft_cc_scan.$$ ]; then
-    while IFS='|' read -r uuid title author raw_loc pct cat cover cde_key cde_type folder_name ts_int; do
-      emit_item "$uuid" "$title" "$author" "$raw_loc" "$pct" "$cat" "$cover" "$cde_key" "$cde_type" "$folder_name" "$ts_int"
+    while IFS='|' read -r uuid title author raw_loc pct cat cover cde_key cde_type folder_name rel_folder fmt ts_int; do
+      emit_item "$uuid" "$title" "$author" "$raw_loc" "$pct" "$cat" "$cover" "$cde_key" "$cde_type" "$folder_name" "$rel_folder" "$fmt" "$ts_int"
     done < /tmp/colorsoft_cc_scan.$$
     rm -f /tmp/colorsoft_cc_scan.$$
     printf ']\n'
@@ -95,21 +132,21 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -r /var/local/cc.db ]; then
   rm -f /tmp/colorsoft_cc_scan.$$
 fi
 
-# 2. Fallback: scan /mnt/us/documents directly for e-books & comics
+# 2. Fallback: scan /mnt/us/documents directly for e-books & comics (nested up to 5 levels)
 if [ -d /mnt/us/documents ]; then
   idx=0
-  find /mnt/us/documents -maxdepth 3 -type f \( \
+  find /mnt/us/documents -maxdepth 5 -type f \( \
     -iname "*.azw3" -o -iname "*.azw" -o -iname "*.kfx" -o -iname "*.epub" -o \
     -iname "*.mobi" -o -iname "*.prc" -o -iname "*.pdf" -o -iname "*.cbz" \
-  \) 2>/dev/null | head -n 96 | while IFS= read -r filepath; do
+  \) 2>/dev/null | head -n 120 | while IFS= read -r filepath; do
     idx=$((idx + 1))
     base=$(basename "$filepath")
     stem="${base%.*}"
-    ext="${base##*.}"
-    ext_upper=$(printf '%s' "$ext" | tr 'a-z' 'A-Z')
-    dir_name=$(basename "$(dirname "$filepath")")
-    if [ "$dir_name" = "documents" ]; then
-      author="$ext_upper Book"
+    fmt=$(compute_format "$filepath")
+    rel_folder=$(compute_rel_folder "$filepath")
+    dir_name=$(basename "$rel_folder")
+    if [ "$rel_folder" = "Unsorted" ]; then
+      author="$fmt Book"
     else
       author="$dir_name"
     fi
@@ -117,12 +154,12 @@ if [ -d /mnt/us/documents ]; then
       *.cbz|*.cbr|*.pdf|*Manga*|*manga*|*Comic*|*comic*) cat="comics" ;;
       *) cat="book" ;;
     esac
-    printf 'doc-%d|%s|%s|%s|0|%s||||%s|0\n' "$idx" "$stem" "$author" "$filepath" "$cat" "$dir_name"
+    printf 'doc-%d|%s|%s|%s|0|%s||||%s|%s|%s|0\n' "$idx" "$stem" "$author" "$filepath" "$cat" "$dir_name" "$rel_folder" "$fmt"
   done > /tmp/colorsoft_fs_scan.$$ 2>/dev/null || true
 
   if [ -s /tmp/colorsoft_fs_scan.$$ ]; then
-    while IFS='|' read -r id title author loc pct cat cover cde_key cde_type folder_name ts_int; do
-      emit_item "$id" "$title" "$author" "$loc" "$pct" "$cat" "$cover" "$cde_key" "$cde_type" "$folder_name" "$ts_int"
+    while IFS='|' read -r id title author loc pct cat cover cde_key cde_type folder_name rel_folder fmt ts_int; do
+      emit_item "$id" "$title" "$author" "$loc" "$pct" "$cat" "$cover" "$cde_key" "$cde_type" "$folder_name" "$rel_folder" "$fmt" "$ts_int"
     done < /tmp/colorsoft_fs_scan.$$
   fi
   rm -f /tmp/colorsoft_fs_scan.$$
