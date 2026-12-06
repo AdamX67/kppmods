@@ -1,0 +1,81 @@
+{
+  "schema_version": 2,
+  "id": "colorsoft-pro",
+  "version": "1.0.0",
+  "title": "Colorsoft Pro",
+  "description": "Kaleido 3 high-contrast ColorShelf launcher, Vivid UI Quick Settings, highlight presets, calibration strip, and firmware 5.20.3 native rendering overrides.",
+  "ui": ["main.jsx"],
+  "needs": ["ui-host", "mod-manager"],
+  "options": {
+    "tabTitle": "ColorShelf",
+    "targetFirmware": "5.20.3",
+    "targetArchitecture": "kindlehf"
+  },
+  "settings": {
+    "vividEnabled": true,
+    "themePreset": "vivid-editorial",
+    "highlightSwatch": "sunburst-amber",
+    "hideStorefront": true,
+    "gridMode": "gallery",
+    "boldStatusBadges": true,
+    "replaceHome": true
+  },
+  "settingsSchema": {
+    "vividEnabled": {
+      "type": "boolean"
+    },
+    "themePreset": {
+      "type": "string"
+    },
+    "highlightSwatch": {
+      "type": "string"
+    },
+    "hideStorefront": {
+      "type": "boolean"
+    },
+    "gridMode": {
+      "type": "string"
+    },
+    "boldStatusBadges": {
+      "type": "boolean"
+    },
+    "replaceHome": {
+      "type": "boolean"
+    }
+  },
+  "actions": {
+    "device-flash-refresh": {
+      "argv": ["/bin/sh", "flash-refresh.sh"],
+      "user": "framework",
+      "timeout": 10
+    },
+    "open-colorshelf": {
+      "argv": [
+        "/usr/bin/lipc-set-prop",
+        "com.lab126.appmgrd",
+        "start",
+        "app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_COLORSHELF"
+      ],
+      "user": "framework",
+      "timeout": 10
+    }
+  },
+  "apps": [
+    {
+      "id": "colorshelf",
+      "title": "ColorShelf",
+      "icon": "assets/colorshelf.svg",
+      "action": "open-colorshelf"
+    }
+  ],
+  "native": {
+    "kppmainapp": ["lib/libkppmods-colorsoft-pro.so"]
+  },
+  "modules": [
+    {
+      "id": "colorsoft-vivid",
+      "process": "kppmainapp",
+      "path": "lib/libkppmods-colorsoft-pro.so"
+    }
+  ]
+}

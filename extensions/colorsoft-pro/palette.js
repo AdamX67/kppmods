@@ -1,0 +1,248 @@
+// Kaleido 3 color tokens, theme presets, highlight swatches, and sample library
+// catalogue tuned for Kindle Colorsoft (firmware 5.20.3, 300 PPI BW / 150 PPI RGB).
+
+import coverAtlas from './assets/cover-atlas.svg';
+import coverManga from './assets/cover-manga.svg';
+import coverBotany from './assets/cover-botany.svg';
+import coverComics from './assets/cover-comics.svg';
+
+export const JEWEL_TONES = Object.freeze({
+  royalBlue: '#0044CC',
+  crimson: '#C8102E',
+  emerald: '#007A33',
+  amber: '#D97706',
+  pureBlack: '#000000',
+  pureWhite: '#FFFFFF'
+});
+
+export const THEME_PRESETS = Object.freeze({
+  'vivid-editorial': {
+    id: 'vivid-editorial',
+    label: 'Vivid Editorial',
+    subtitle: 'Crisp white paper, navy-ink borders, jewel-tone accents',
+    paper: '#FFFFFF',
+    surface: '#F4F7FC',
+    cardSurface: '#FFFFFF',
+    ink: '#000000',
+    mutedInk: '#1A2438',
+    border: '#000000',
+    primaryAccent: '#0044CC',
+    secondaryAccent: '#C8102E',
+    heroSurface: '#EEF3FF',
+    heroBorder: '#0044CC'
+  },
+  'high-contrast-ink': {
+    id: 'high-contrast-ink',
+    label: 'High-Contrast Ink',
+    subtitle: 'Maximum 300 PPI monochrome edge sharpness + pure RGB pills',
+    paper: '#FFFFFF',
+    surface: '#FFFFFF',
+    cardSurface: '#FFFFFF',
+    ink: '#000000',
+    mutedInk: '#000000',
+    border: '#000000',
+    primaryAccent: '#000000',
+    secondaryAccent: '#C8102E',
+    heroSurface: '#FFFFFF',
+    heroBorder: '#000000'
+  },
+  'warm-sepia': {
+    id: 'warm-sepia',
+    label: 'Warm Sepia',
+    subtitle: 'Warm cream surface (#F9F4E8) with espresso ink & amber rules',
+    paper: '#F9F4E8',
+    surface: '#F2E8D5',
+    cardSurface: '#FFFDF8',
+    ink: '#1F140A',
+    mutedInk: '#3A2614',
+    border: '#1F140A',
+    primaryAccent: '#D97706',
+    secondaryAccent: '#007A33',
+    heroSurface: '#F5EBD6',
+    heroBorder: '#D97706'
+  }
+});
+
+export const STOCK_FALLBACK_THEME = Object.freeze({
+  id: 'stock-neutral',
+  label: 'Stock Neutral (Vivid Off)',
+  subtitle: 'Standard monochrome surface without Kaleido jewel-tone overrides',
+  paper: '#FFFFFF',
+  surface: '#FFFFFF',
+  cardSurface: '#FFFFFF',
+  ink: '#000000',
+  mutedInk: '#222222',
+  border: '#000000',
+  primaryAccent: '#000000',
+  secondaryAccent: '#000000',
+  heroSurface: '#FFFFFF',
+  heroBorder: '#000000'
+});
+
+export function resolvePalette(vividEnabled, presetId) {
+  if (!vividEnabled) return STOCK_FALLBACK_THEME;
+  return THEME_PRESETS[presetId] || THEME_PRESETS['vivid-editorial'];
+}
+
+// High-luminance Kaleido 3 highlight swatches: vivid enough to register on the
+// 150 PPI CFA layer while keeping underlying 300 PPI black text razor-sharp.
+export const HIGHLIGHT_SWATCHES = Object.freeze([
+  {
+    id: 'sunburst-amber',
+    name: 'Sunburst Amber',
+    fill: '#FFE066',
+    border: '#D97706',
+    accent: '#D97706',
+    tag: 'WARM'
+  },
+  {
+    id: 'glacier-cyan',
+    name: 'Glacier Sky',
+    fill: '#B8DCFF',
+    border: '#0044CC',
+    accent: '#0044CC',
+    tag: 'NOTE'
+  },
+  {
+    id: 'meadow-mint',
+    name: 'Meadow Mint',
+    fill: '#B9F2CE',
+    border: '#007A33',
+    accent: '#007A33',
+    tag: 'KEY'
+  },
+  {
+    id: 'coral-blush',
+    name: 'Coral Rose',
+    fill: '#FFC6D0',
+    border: '#C8102E',
+    accent: '#C8102E',
+    tag: 'QUOTE'
+  }
+]);
+
+export const STATUS_STYLES = Object.freeze({
+  Reading: {
+    label: 'READING',
+    bg: '#0044CC',
+    fg: '#FFFFFF',
+    border: '#000000'
+  },
+  'Up Next': {
+    label: 'UP NEXT',
+    bg: '#D97706',
+    fg: '#FFFFFF',
+    border: '#000000'
+  },
+  Finished: {
+    label: 'FINISHED',
+    bg: '#007A33',
+    fg: '#FFFFFF',
+    border: '#000000'
+  }
+});
+
+export const QUICK_FILTERS = Object.freeze([
+  { value: 'all', label: 'All' },
+  { value: 'reading', label: 'Reading' },
+  { value: 'unread', label: 'Unread' },
+  { value: 'comics', label: 'Comics/Manga' }
+]);
+
+export const CALIBRATION_BLOCKS = Object.freeze([
+  { code: 'R', name: 'Red', hex: '#FF0000', fg: '#FFFFFF' },
+  { code: 'G', name: 'Green', hex: '#00A800', fg: '#FFFFFF' },
+  { code: 'B', name: 'Blue', hex: '#0033FF', fg: '#FFFFFF' },
+  { code: 'C', name: 'Cyan', hex: '#00CCFF', fg: '#000000' },
+  { code: 'M', name: 'Magenta', hex: '#E60099', fg: '#FFFFFF' },
+  { code: 'Y', name: 'Yellow', hex: '#FFE600', fg: '#000000' }
+]);
+
+export const GRAYSCALE_BLOCKS = Object.freeze([
+  { code: 'K100', hex: '#000000', fg: '#FFFFFF' },
+  { code: 'K75', hex: '#404040', fg: '#FFFFFF' },
+  { code: 'K50', hex: '#808080', fg: '#FFFFFF' },
+  { code: 'K25', hex: '#BFBFBF', fg: '#000000' },
+  { code: 'K0', hex: '#FFFFFF', fg: '#000000' }
+]);
+
+export const LIBRARY_BOOKS = Object.freeze([
+  {
+    id: 'chromatic-atlas',
+    title: 'The Chromatic Atlas of Cartography',
+    author: 'Elena Vance & K. Takahashi',
+    status: 'Reading',
+    category: 'book',
+    progress: 68,
+    chapter: 'Ch. 7 · Meridian Plates',
+    pagesLeft: '42 pages left in chapter',
+    accent: JEWEL_TONES.royalBlue,
+    cover: coverAtlas,
+    uri: 'app://com.lab126.booklet.reader/?asin=B0CSATLAS01'
+  },
+  {
+    id: 'orbital-rail-vol4',
+    title: 'Orbital Railworks · Vol. 4 (Deluxe Color)',
+    author: 'Haruto Sato',
+    status: 'Reading',
+    category: 'comics',
+    progress: 45,
+    chapter: 'Episode 19 · Solis Crossing',
+    pagesLeft: '98 panels remaining',
+    accent: JEWEL_TONES.crimson,
+    cover: coverManga,
+    uri: 'app://com.lab126.booklet.reader/?asin=B0CSMANGA04'
+  },
+  {
+    id: 'alpine-flora',
+    title: 'Illustrated Field Guide to Taiwan Alpine Flora',
+    author: 'Dr. Mei-Ling Chen',
+    status: 'Up Next',
+    category: 'book',
+    progress: 0,
+    chapter: '184 Full-Color Plates',
+    pagesLeft: 'Unread · 312 pages',
+    accent: JEWEL_TONES.emerald,
+    cover: coverBotany,
+    uri: 'app://com.lab126.booklet.reader/?asin=B0CSFLORA02'
+  },
+  {
+    id: 'prism-city-omnibus',
+    title: 'Prism City Detective · Omnibus Edition',
+    author: 'Marco Bellini & J. Cho',
+    status: 'Up Next',
+    category: 'comics',
+    progress: 0,
+    chapter: 'Issues #1–#12 Remastered',
+    pagesLeft: 'Unread · Graphic Novel',
+    accent: JEWEL_TONES.amber,
+    cover: coverComics,
+    uri: 'app://com.lab126.booklet.reader/?asin=B0CSCOMIC09'
+  },
+  {
+    id: 'bauhaus-color-theory',
+    title: 'Interaction of Pigment & Light',
+    author: 'Josef & Anni Archive',
+    status: 'Finished',
+    category: 'book',
+    progress: 100,
+    chapter: 'Completed · 24 Highlights',
+    pagesLeft: 'Finished',
+    accent: JEWEL_TONES.emerald,
+    cover: coverAtlas,
+    uri: 'app://com.lab126.booklet.reader/?asin=B0CSBAUHAUS'
+  },
+  {
+    id: 'kaleido-sketchbook',
+    title: 'Kyoto Watercolor Tramways (Manga Anthology)',
+    author: 'Aoi Nakamura',
+    status: 'Finished',
+    category: 'comics',
+    progress: 100,
+    chapter: 'Completed · Full Color',
+    pagesLeft: 'Finished',
+    accent: JEWEL_TONES.crimson,
+    cover: coverManga,
+    uri: 'app://com.lab126.booklet.reader/?asin=B0CSKYOTO07'
+  }
+]);
