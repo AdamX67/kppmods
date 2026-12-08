@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   Button,
   Divider,
@@ -24,7 +24,391 @@ import {
   resolveUiFontFamily
 } from './palette';
 
-const NativeButton = 'KPPUnifiedButton';
+function NativeButton({ onClicked, onPress, type: _type, active: _active, ...rest }) {
+  return <Pressable onPress={onPress || onClicked} {...rest} />;
+}
+
+export function Carafe2026FeatureCard({ fontFamily, onTriggerRestart }) {
+  const extension = useExtension();
+  const [ui2026Enabled, setUi2026Enabled] = useSetting('ui2026Enabled', true);
+  const [ui2026HomeLaunchpad, setUi2026HomeLaunchpad] = useSetting(
+    'ui2026HomeLaunchpad',
+    true
+  );
+  const [ui2026Genres, setUi2026Genres] = useSetting('ui2026Genres', true);
+  const [ui2026PdocCovers, setUi2026PdocCovers] = useSetting('ui2026PdocCovers', true);
+  const [ui2026Workspace, setUi2026Workspace] = useSetting('ui2026Workspace', false);
+  const [ui2026SearchWeblabs, setUi2026SearchWeblabs] = useSetting(
+    'ui2026SearchWeblabs',
+    false
+  );
+  const [ui2026CloudWeblabs, setUi2026CloudWeblabs] = useSetting(
+    'ui2026CloudWeblabs',
+    false
+  );
+  const [flagDiskStatus, setFlagDiskStatus] = useState('checking');
+  const [applyBanner, setApplyBanner] = useState('');
+
+  const refreshDiskStatus = useCallback(() => {
+    if (typeof extension.exec !== 'function') {
+      setFlagDiskStatus(ui2026Enabled ? 'enabled' : 'disabled');
+      return;
+    }
+    extension
+      .exec(['/bin/sh', `${extension.root}/enable-2026-ui.sh`, 'status'], {
+        timeout: 6
+      })
+      .then((res) => {
+        const out = String((res && res.stdout) || '').trim();
+        setFlagDiskStatus(out === 'enabled' ? 'enabled' : 'disabled');
+      })
+      .catch(() => {
+        setFlagDiskStatus('disabled');
+      });
+  }, [extension, ui2026Enabled]);
+
+  useEffect(() => {
+    refreshDiskStatus();
+  }, [refreshDiskStatus]);
+
+  function sync2026SettingsAndFlags(overrides = {}, andReload = false) {
+    const nextPayload = {
+      ui2026Enabled:
+        overrides.ui2026Enabled !== undefined ? overrides.ui2026Enabled : ui2026Enabled,
+      ui2026HomeLaunchpad:
+        overrides.ui2026HomeLaunchpad !== undefined
+          ? overrides.ui2026HomeLaunchpad
+          : ui2026HomeLaunchpad,
+      ui2026Genres:
+        overrides.ui2026Genres !== undefined ? overrides.ui2026Genres : ui2026Genres,
+      ui2026PdocCovers:
+        overrides.ui2026PdocCovers !== undefined
+          ? overrides.ui2026PdocCovers
+          : ui2026PdocCovers,
+      ui2026Workspace:
+        overrides.ui2026Workspace !== undefined
+          ? overrides.ui2026Workspace
+          : ui2026Workspace,
+      ui2026SearchWeblabs:
+        overrides.ui2026SearchWeblabs !== undefined
+          ? overrides.ui2026SearchWeblabs
+          : ui2026SearchWeblabs,
+      ui2026CloudWeblabs:
+        overrides.ui2026CloudWeblabs !== undefined
+          ? overrides.ui2026CloudWeblabs
+          : ui2026CloudWeblabs
+    };
+
+    if (typeof extension.exec !== 'function') {
+      setFlagDiskStatus(nextPayload.ui2026Enabled ? 'enabled' : 'disabled');
+      setApplyBanner(
+        nextPayload.ui2026Enabled
+          ? '2026 Carafe UI enabled (ENABLE_KPP_CHROME=T1, ENABLE_UX_REFRESH=T1, KINDLE_FEATURE_1479342=T1 + Library Rearch).'
+          : '2026 Carafe UI disabled — reverted to Classic 5.20.3 Chrome.'
+      );
+      if (andReload && typeof onTriggerRestart === 'function') {
+        onTriggerRestart('ui');
+      }
+      return;
+    }
+
+    const scriptPath = `${extension.root}/enable-2026-ui.sh`;
+    extension
+      .exec(['/bin/sh', scriptPath, 'write-settings', JSON.stringify(nextPayload)], {
+        timeout: 8
+      })
+      .then(() =>
+        extension.exec(
+          ['/bin/sh', scriptPath, nextPayload.ui2026Enabled ? 'enable' : 'disable'],
+          { timeout: 10 }
+        )
+      )
+      .then(() => {
+        setFlagDiskStatus(nextPayload.ui2026Enabled ? 'enabled' : 'disabled');
+        setApplyBanner(
+          andReload
+            ? 'Applying 2026 Carafe UI flags & reloading KPPMainApp...'
+            : nextPayload.ui2026Enabled
+              ? '2026 Carafe UI flags written! Tap "Apply & Reload 2026 UI" to activate.'
+              : 'Classic UI restored on disk! Tap "Apply & Reload 2026 UI" to switch back.'
+        );
+        if (andReload) {
+          if (typeof onTriggerRestart === 'function') {
+            onTriggerRestart('ui');
+          } else {
+            extension.exec(['/bin/sh', scriptPath, 'reload'], { timeout: 6 }).catch(() => {});
+          }
+        }
+      })
+      .catch(() => {
+        setApplyBanner('Could not write /var/local flags — check root permissions.');
+      });
+  }
+
+  function toggleMaster2026(nextVal) {
+    setUi2026Enabled(nextVal);
+    sync2026SettingsAndFlags({ ui2026Enabled: nextVal }, false);
+  }
+
+  const featurePills = [
+    {
+      key: 'ui2026HomeLaunchpad',
+      label: 'Jump Back In + Recently Added',
+      tag: 'HOME V2',
+      value: ui2026HomeLaunchpad,
+      setter: setUi2026HomeLaunchpad
+    },
+    {
+      key: 'ui2026Genres',
+      label: 'Library Genres & Tags',
+      tag: 'TAGS',
+      value: ui2026Genres,
+      setter: setUi2026Genres
+    },
+    {
+      key: 'ui2026PdocCovers',
+      label: 'Personal Doc Covers + Infocards',
+      tag: 'COVERS',
+      value: ui2026PdocCovers,
+      setter: setUi2026PdocCovers
+    },
+    {
+      key: 'ui2026Workspace',
+      label: 'Workspaces Tab (Experimental)',
+      tag: 'LABS',
+      value: ui2026Workspace,
+      setter: setUi2026Workspace
+    },
+    {
+      key: 'ui2026SearchWeblabs',
+      label: '2026 Semantic Search Weblabs',
+      tag: 'SEARCH',
+      value: ui2026SearchWeblabs,
+      setter: setUi2026SearchWeblabs
+    },
+    {
+      key: 'ui2026CloudWeblabs',
+      label: 'Cloud Import Filters (Drive/OneDrive)',
+      tag: 'CLOUD',
+      value: ui2026CloudWeblabs,
+      setter: setUi2026CloudWeblabs
+    }
+  ];
+
+  const isLiveOnDisk = flagDiskStatus === 'enabled';
+
+  return (
+    <View
+      style={{
+        width: '100%',
+        borderWidth: 2,
+        borderColor: '#000000',
+        backgroundColor: '#FFFFFF',
+        padding: 14,
+        marginBottom: 14
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 4
+        }}
+      >
+        <Text
+          variant="title"
+          size={19}
+          style={{ flex: 1, color: '#000000', marginRight: 8, fontFamily }}
+        >
+          Newest 2026 Kindle UI (“Carafe” · 5.20.3)
+        </Text>
+        <View
+          style={{
+            backgroundColor: isLiveOnDisk ? JEWEL_TONES.emerald : '#222222',
+            borderWidth: 2,
+            borderColor: '#000000',
+            paddingHorizontal: 8,
+            paddingVertical: 2
+          }}
+        >
+          <Text
+            size={11}
+            style={{
+              fontWeight: 'bold',
+              color: '#FFFFFF',
+              backgroundColor: isLiveOnDisk ? JEWEL_TONES.emerald : '#222222',
+              fontFamily
+            }}
+          >
+            {isLiveOnDisk ? '2026 UI ACTIVE' : 'CLASSIC CHROME'}
+          </Text>
+        </View>
+      </View>
+
+      <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
+        Unlocks Amazon’s server-gated 2026 Carafe navigation sidebar, Swipe-Up Task
+        Switcher, Jump Back In Home cards, and Library Tags/Genres already built into
+        firmware 5.20.3 — completely reversible with automatic `/var/local` backup.
+      </Text>
+
+      <View
+        style={{
+          borderWidth: 2,
+          borderColor: '#000000',
+          backgroundColor: '#F8F8F8',
+          paddingHorizontal: 12,
+          marginBottom: 10
+        }}
+      >
+        <SettingsRow
+          title="Enable 2026 Carafe UI & Swipe-Up Task Switcher"
+          description="Sets ENABLE_KPP_CHROME=T1, ENABLE_UX_REFRESH=T1, KINDLE_FEATURE_1479342=T1 + Library Rearch gates."
+          style={{ borderBottomWidth: 0, minHeight: 74, paddingVertical: 8 }}
+        >
+          <SettingsToggle
+            value={ui2026Enabled}
+            onValueChange={(next) => toggleMaster2026(next)}
+          />
+        </SettingsRow>
+      </View>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginBottom: 10 }}>
+        {featurePills.map((item) => {
+          const active = Boolean(item.value) && ui2026Enabled;
+          const bg = active ? JEWEL_TONES.royalBlue : '#FFFFFF';
+          const fg = active ? '#FFFFFF' : '#000000';
+          return (
+            <View
+              key={item.key}
+              style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}
+            >
+              <NativeButton
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                onPress={() => {
+                  const nextVal = !item.value;
+                  item.setter(nextVal);
+                  sync2026SettingsAndFlags({ [item.key]: nextVal }, false);
+                }}
+                style={{
+                  width: '100%',
+                  borderWidth: 2,
+                  borderColor: '#000000',
+                  backgroundColor: bg,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8
+                }}
+              >
+                <Text
+                  size={10}
+                  style={{
+                    fontWeight: 'bold',
+                    color: active ? '#FFE066' : JEWEL_TONES.crimson,
+                    backgroundColor: bg,
+                    marginBottom: 2,
+                    fontFamily
+                  }}
+                >
+                  {active ? `✓ ${item.tag} ON` : `${item.tag} OFF`}
+                </Text>
+                <Text
+                  size={12}
+                  numberOfLines={1}
+                  style={{
+                    fontWeight: 'bold',
+                    color: fg,
+                    backgroundColor: bg,
+                    fontFamily
+                  }}
+                >
+                  {item.label}
+                </Text>
+              </NativeButton>
+            </View>
+          );
+        })}
+      </View>
+
+      <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
+        <View style={{ width: '62%', paddingHorizontal: 4 }}>
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="Apply 2026 UI and Reload Kindle UI"
+            onPress={() => sync2026SettingsAndFlags({ ui2026Enabled: true }, true)}
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: JEWEL_TONES.emerald,
+              paddingVertical: 10,
+              paddingHorizontal: 8,
+              alignItems: 'center'
+            }}
+          >
+            <Text
+              size={13}
+              style={{
+                fontWeight: 'bold',
+                color: '#FFFFFF',
+                backgroundColor: JEWEL_TONES.emerald,
+                fontFamily
+              }}
+            >
+              ✦ Apply & Reload 2026 UI
+            </Text>
+          </NativeButton>
+        </View>
+
+        <View style={{ width: '38%', paddingHorizontal: 4 }}>
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="Restore Classic Kindle UI"
+            onPress={() => {
+              setUi2026Enabled(false);
+              sync2026SettingsAndFlags({ ui2026Enabled: false }, true);
+            }}
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              paddingVertical: 10,
+              paddingHorizontal: 8,
+              alignItems: 'center'
+            }}
+          >
+            <Text
+              size={13}
+              style={{
+                fontWeight: 'bold',
+                color: '#000000',
+                backgroundColor: '#FFFFFF',
+                fontFamily
+              }}
+            >
+              Revert Classic
+            </Text>
+          </NativeButton>
+        </View>
+      </View>
+
+      {applyBanner ? (
+        <Text
+          size={12}
+          style={{
+            color: JEWEL_TONES.royalBlue,
+            fontWeight: 'bold',
+            marginTop: 8,
+            fontFamily
+          }}
+        >
+          {applyBanner}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
 
 export function CalibrationStrip({ palette, onFlashRefresh, flashing, fontFamily }) {
   return (
@@ -730,6 +1114,12 @@ export function PowerPersonalizationToolkit({ compact = false }) {
         ) : null}
       </View>
 
+      {/* 1.5 Newest 2026 Kindle UI ("Carafe" · 5.20.3) */}
+      <Carafe2026FeatureCard
+        fontFamily={fontFamily}
+        onTriggerRestart={(mode) => emitRestartScreen(mode)}
+      />
+
       {/* 2. Default Kindle UI Font Engine (Kalam / Bookerly / Stock Ember) */}
       <View
         style={{
@@ -1233,6 +1623,7 @@ export function ColorsoftSettingsPage({
     'sunburst-amber'
   );
   const [uiFont, setUiFont] = useSetting('uiFont', 'kalam');
+  const [ui2026Enabled, setUi2026Enabled] = useSetting('ui2026Enabled', true);
   const [homeBackground, setHomeBackground] = useSetting('homeBackground', 'none');
   const [restartTheme, setRestartTheme] = useSetting('restartTheme', 'editorial');
   const triggerFlashRefresh = useAction('flash-refresh');
@@ -1269,12 +1660,44 @@ export function ColorsoftSettingsPage({
       <NavigationRow
         widgetId="colorsoft-pro-open-toolkit"
         title="Open Colorsoft Power Toolkit →"
-        description="Visual picker for Default Kindle UI Font (Kalam), Stock Home Wallpapers, and Custom Restart Splash."
+        description="Visual picker for Newest 2026 Carafe UI, Default Kindle UI Font (Kalam), Stock Home Wallpapers, and Custom Restart Splash."
         onPress={() =>
           extension.navigate(
             'app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_VIVID_STUDIO'
           )
         }
+      />
+      <Separator />
+
+      <ToggleRow
+        widgetId="colorsoft-pro-2026-ui"
+        title="Newest 2026 Kindle UI (“Carafe” · 5.20.3)"
+        description="Unlocks Carafe Left Sidebar, Swipe-Up Task Switcher, Jump Back In Home cards, and Library Genres/Tags."
+        currentState={ui2026Enabled}
+        onPress={() => {
+          const next = !ui2026Enabled;
+          setUi2026Enabled(next);
+          if (typeof extension.exec === 'function') {
+            const scriptPath = `${extension.root}/enable-2026-ui.sh`;
+            extension
+              .exec(
+                [
+                  '/bin/sh',
+                  scriptPath,
+                  'write-settings',
+                  JSON.stringify({ ui2026Enabled: next })
+                ],
+                { timeout: 8 }
+              )
+              .then(() =>
+                extension.exec(
+                  ['/bin/sh', scriptPath, next ? 'enable-and-reload' : 'disable-and-reload'],
+                  { timeout: 10 }
+                )
+              )
+              .catch(() => {});
+          }
+        }}
       />
       <Separator />
 

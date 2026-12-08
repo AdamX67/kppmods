@@ -1,0 +1,8 @@
+{
+  global:
+    kppmod_init_v2;
+    _ZNK4ksdk13weblabmanager12WeblabClient12getTreatmentERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEES9_;
+    _ZNK4ksdk13weblabmanager12WeblabClient21getTreatmentNoTriggerERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEES9_;
+  local:
+    *;
+};

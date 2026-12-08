@@ -25,6 +25,7 @@ import {
   resolvePalette,
   resolveUiFontFamily
 } from './palette';
+import { install2026CarafeEnhancements } from './carafe2026';
 
 // Preserve Kindle's private PUA symbol/icon fonts so glyphs never turn into boxes.
 function isSymbolFont(family) {
@@ -303,20 +304,44 @@ export function activate(extension) {
   extension.icons.add({ id: 'restart', path: 'assets/restart.svg' });
   extension.icons.add({ id: 'toolkit', path: 'assets/toolkit.svg' });
 
-  // Mirror bundled Kalam TTF fonts to /mnt/us/fonts on startup
+  // Mirror bundled Kalam TTF fonts to /mnt/us/fonts on startup & launch post-ready
+  // quickstepd UX-refresh shim when 2026 Carafe UI is enabled!
   if (typeof extension.exec === 'function') {
     extension
       .exec(['/bin/sh', `${extension.root}/system-customizer.sh`, 'install-fonts'], {
         timeout: 8
       })
       .catch(() => {});
+
+    if (extension.settings.get('ui2026Enabled', true)) {
+      const ui2026Script = `${extension.root}/enable-2026-ui.sh`;
+      const mirrorPayload = JSON.stringify({
+        ui2026Enabled: extension.settings.get('ui2026Enabled', true),
+        ui2026HomeLaunchpad: extension.settings.get('ui2026HomeLaunchpad', true),
+        ui2026Genres: extension.settings.get('ui2026Genres', true),
+        ui2026PdocCovers: extension.settings.get('ui2026PdocCovers', true),
+        ui2026Workspace: extension.settings.get('ui2026Workspace', false),
+        ui2026SearchWeblabs: extension.settings.get('ui2026SearchWeblabs', false),
+        ui2026CloudWeblabs: extension.settings.get('ui2026CloudWeblabs', false)
+      });
+      extension
+        .exec(['/bin/sh', ui2026Script, 'write-settings', mirrorPayload], { timeout: 8 })
+        .catch(() => {});
+      // Background post-ready quickstepd shim (waits 45s + TaskSwitcherDataProvider)
+      extension
+        .exec(
+          ['/bin/sh', '-c', `nohup /bin/sh '${ui2026Script}' apply-quickstepd >/dev/null 2>&1 &`],
+          { timeout: 5 }
+        )
+        .catch(() => {});
+    }
   }
 
   // Enhance stock Kindle UI in-place (keeps 100% default stock Home & Library!)
   installDefaultKindleUiEnhancer(extension);
 
   // Hidden route for the Power Toolkit & Vivid Studio (opened from Quick Settings,
-  // Status Bar icon, three-dot menu, or Apps launcher — zero footer clutter!)
+  // Carafe Left Sidebar, Status Bar icon, three-dot menu, or Settings -> Extensions)
   const studioTabId = extension.tabs.add({
     id: 'vivid-studio',
     title: 'Colorsoft Toolkit',
@@ -326,6 +351,9 @@ export function activate(extension) {
   const studioRoute =
     'app://com.lab126.KPPMainApp/?view=KPP_MOD_' +
     studioTabId.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
+
+  // Inject 2026 Carafe Sidebar button, Quick Actions shortcuts, & V2 Home title guard
+  install2026CarafeEnhancements(extension, studioRoute);
 
   // 1-Tap Status Bar icon right next to Wi-Fi & Battery (only when org.kppmods.statusbar is installed)
   try {
@@ -489,6 +517,6 @@ export function activate(extension) {
   });
 
   extension.log(
-    'Colorsoft Pro v1.6.2 activated (stock Kindle UI Kalam font + wallpaper + custom restart)'
+    'Colorsoft Pro v1.7.0 activated (2026 Carafe UI + Kalam UI font + wallpaper + custom restart)'
   );
 }

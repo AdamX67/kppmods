@@ -103,10 +103,12 @@ case "$cmd" in
     (
       sleep 1
       draw_restart_banner "Restarting Kindle UI (Fast Reload)..." "$theme"
-      if [ -x /var/run/eink-sdk/usr/bin/kppmods-start ]; then
-        /bin/sh /mnt/us/.eink-sdk/control/run /var/run/eink-sdk/usr/bin/kppmods-start >/dev/null 2>&1 || restart KPPMainApp >/dev/null 2>&1 || true
+      if [ -x /var/local/kppmods/current/bin/kppmod ]; then
+        /var/local/kppmods/current/bin/kppmod reload >/dev/null 2>&1 || /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true
+      elif [ -x /var/run/eink-sdk/usr/bin/kppmods-start ]; then
+        /bin/sh /mnt/us/.eink-sdk/control/run /var/run/eink-sdk/usr/bin/kppmods-start >/dev/null 2>&1 || /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true
       else
-        restart KPPMainApp >/dev/null 2>&1 || restart framework >/dev/null 2>&1 || true
+        /sbin/initctl restart kppmainapp >/dev/null 2>&1 || restart framework >/dev/null 2>&1 || true
       fi
     ) >/dev/null 2>&1 &
     printf '{"restarting":"ui"}\n'

@@ -67,9 +67,12 @@ exec "{venv_python}" -m ziglang ar "$@"
 
 
 def verify_elf_policy(so_path: Path) -> None:
-    allowed_libs = set(
-        RELEASE["targets"]["kindlehf"]["elf_policy"]["OPKG_FIRMWARE_LIBRARIES"].split()
-    )
+    policy = RELEASE["targets"]["kindlehf"]["elf_policy"]
+    allowed_libs = set(policy["OPKG_FIRMWARE_LIBRARIES"].split())
+    # The runtime linker itself is shipped by the firmware and can legitimately
+    # appear as NEEDED when TLS/pthread helpers resolve through it.
+    for interp in policy.get("OPKG_FIRMWARE_INTERPRETERS", "").split():
+        allowed_libs.add(Path(interp).name)
     header = subprocess.run(
         ["readelf", "-h", str(so_path)], capture_output=True, text=True, check=True
     ).stdout
@@ -221,8 +224,13 @@ def build_ipk(
         "umask 022\n"
         '[ -z "${IPKG_INSTROOT:-}" ] || exit 0\n'
         f'"/mnt/us/.eink-sdk/usr/libexec/eink-sdk-links" apply "/var/run/eink-sdk" "/mnt/us/.eink-sdk/manifests/{package_name}.links"\n'
-        "set -eu\n\n"
-        f'echo "Exit the package manager and open KPP Mods (or run /var/run/eink-sdk/usr/bin/kppmods-start {extension_id}) to activate Colorsoft Pro on 5.20.3."\n'
+        "set -eu\n"
+        f'if [ -x "/var/run/eink-sdk/usr/lib/kppmods/extensions/{extension_id}/enable-2026-ui.sh" ] && [ -d "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/{extension_id}/lib" ]; then\n'
+        f'  if [ ! -f "/mnt/us/colorsoft-pro-2026-settings.json" ] || ! grep -Eq \'"ui2026Enabled"[[:space:]]*:[[:space:]]*false\' "/mnt/us/colorsoft-pro-2026-settings.json" 2>/dev/null; then\n'
+        f'    /bin/sh "/var/run/eink-sdk/usr/lib/kppmods/extensions/{extension_id}/enable-2026-ui.sh" enable >/dev/null 2>&1 || true\n'
+        "  fi\n"
+        "fi\n\n"
+        f'echo "Exit the package manager and run kppmod reload (or kppmods-start) to activate Colorsoft Pro + 2026 Carafe UI on 5.20.3."\n'
         "exit 0\n"
     ).encode("utf-8")
 
@@ -231,6 +239,11 @@ def build_ipk(
         "set -e\n"
         "umask 022\n"
         '[ -z "${IPKG_INSTROOT:-}" ] || exit 0\n'
+        'if [ "${1:-}" != "upgrade" ] && [ -x "/var/run/eink-sdk/usr/lib/kppmods/extensions/'
+        + extension_id
+        + '/enable-2026-ui.sh" ]; then\n'
+        f'  /bin/sh "/var/run/eink-sdk/usr/lib/kppmods/extensions/{extension_id}/enable-2026-ui.sh" disable >/dev/null 2>&1 || true\n'
+        "fi\n"
         f'"/mnt/us/.eink-sdk/usr/libexec/eink-sdk-links" remove "/var/run/eink-sdk" "/mnt/us/.eink-sdk/manifests/{package_name}.links"\n'
         "exit 0\n"
     ).encode("utf-8")
@@ -347,24 +360,30 @@ def main() -> None:
         )
 
         full_staged = install_dir / "usr/lib/kppmods/extensions/colorsoft-pro"
-        # Clean uncompiled JSX local modules that esbuild already bundled into main.js
-        for extra_src in ("VividTools.jsx", "palette.js"):
+        # Clean uncompiled JSX/JS local modules that esbuild already bundled into main.js
+        for extra_src in ("VividTools.jsx", "palette.js", "carafe2026.js"):
             p = full_staged / extra_src
             if p.exists():
                 p.unlink()
 
-        so_file = full_staged / "lib/libkppmods-colorsoft-pro.so"
-        if patchelf_bin.exists():
-            subprocess.run(
-                [
-                    str(patchelf_bin),
-                    "--set-rpath",
-                    "/var/run/eink-sdk/usr/lib:/var/run/eink-sdk/lib",
-                    str(so_file),
-                ],
-                check=True,
-            )
-        verify_elf_policy(so_file)
+        so_files = sorted((full_staged / "lib").glob("*.so"))
+        if len(so_files) < 3:
+            raise RuntimeError(f"Expected 3 native .so modules in {full_staged / 'lib'}, got {so_files}")
+        for so_file in so_files:
+            if patchelf_bin.exists():
+                subprocess.run(
+                    [
+                        str(patchelf_bin),
+                        "--set-rpath",
+                        "/var/run/eink-sdk/usr/lib:/var/run/eink-sdk/lib",
+                        str(so_file),
+                    ],
+                    check=True,
+                )
+            verify_elf_policy(so_file)
+        primary_so = full_staged / "lib/libkppmods-colorsoft-pro.so"
+        carafe_so = full_staged / "lib/libkppmods-colorsoft-carafe.so"
+        qsd_so = full_staged / "lib/libkppmods-colorsoft-qsd.so"
 
         manifest = json.loads((full_staged / "manifest.json").read_text())
         version = manifest["version"]
@@ -395,6 +414,12 @@ def main() -> None:
         ui_manifest = json.loads((ui_only_staged / "manifest.json").read_text())
         ui_manifest.pop("native", None)
         ui_manifest.pop("modules", None)
+        # The UI-only fallback ships no native Carafe enabler, so the 2026 flag
+        # toggles/actions would only half-unlock the UI. Disable them by default.
+        if isinstance(ui_manifest.get("settings"), dict):
+            ui_manifest["settings"]["ui2026Enabled"] = False
+        for action in ("enable-2026-ui", "disable-2026-ui"):
+            ui_manifest.get("actions", {}).pop(action, None)
         ui_manifest["description"] = (
             "Colorsoft Pro (Standalone UI-Only Safe Fallback for Firmware 5.20.3) "
             "— Default Kindle UI Font Switcher, Stock Home Wallpapers & Custom Restart."
@@ -419,9 +444,11 @@ def main() -> None:
         )
         build_tar_bundle(ui_only_staged, ui_bundle, "colorsoft-pro")
 
-        # Also copy the standalone compiled main.js and kindlehf .so for quick inspection/SSH push
+        # Also copy the standalone compiled main.js and kindlehf .so files for quick inspection/SSH push
         shutil.copy2(full_staged / "main.js", dist_dir / "colorsoft-pro-ui.bundle.js")
-        shutil.copy2(so_file, dist_dir / "libkppmods-colorsoft-pro.so")
+        shutil.copy2(primary_so, dist_dir / "libkppmods-colorsoft-pro.so")
+        shutil.copy2(carafe_so, dist_dir / "libkppmods-colorsoft-carafe.so")
+        shutil.copy2(qsd_so, dist_dir / "libkppmods-colorsoft-qsd.so")
 
         # Generate SHA256SUMS and Android -> Kindle SFTP/USB transfer guide
         artifacts = [
@@ -431,6 +458,8 @@ def main() -> None:
             ui_bundle,
             dist_dir / "colorsoft-pro-ui.bundle.js",
             dist_dir / "libkppmods-colorsoft-pro.so",
+            dist_dir / "libkppmods-colorsoft-carafe.so",
+            dist_dir / "libkppmods-colorsoft-qsd.so",
         ]
         checksum_lines = []
         for item in artifacts:
@@ -443,14 +472,14 @@ def main() -> None:
 
 ## Included Artifacts
 
-1. **`{full_ipk.name}`** *(Recommended)*
-   Full `opkg` package containing compiled Hermes/ES5 React UI (`main.js`), bundled `Kalam` TTF fonts, Kaleido 3 SVG wallpapers & restart art, and the `armhf` (`kindlehf`) C++ native Pango/Cairo rendering plugin (`libkppmods-colorsoft-pro.so`) for `KPPMainApp` + `JunoStatusBarDriver`.
+1. **`{full_ipk.name}`** *(Recommended — Includes 2026 Carafe UI Enabler!)*
+   Full `opkg` package containing:
+   - **2026 Carafe Kindle UI Enabler (`libkppmods-colorsoft-carafe.so` + `enable-2026-ui.sh` + `libkppmods-colorsoft-qsd.so`)**: Unlocks Amazon's server-gated 2026 Carafe Left Navigation Sidebar, Swipe-Up Task Switcher, Jump Back In / Recently Added Home cards, Library Genres & Tags, and Personal Doc cover thumbnails on firmware `5.20.3`.
+   - **Colorsoft Vivid & Kalam Typography (`libkppmods-colorsoft-pro.so` + `main.js`)**: System-wide `Kalam` UI font, custom stock Home wallpapers, custom Kaleido 3 restart splash, and Vivid UI overrides.
 2. **`{ui_ipk.name}`** *(Safe UI-Only Fallback)*
    Standalone `opkg` package with the Default Kindle UI React Native font switcher, Stock Home Wallpapers, Custom Restart Screen, and Vivid UI Quick Settings — with **zero native `LD_PRELOAD` / C++ hooks**.
 3. **`{full_bundle.name}`** & **`{ui_bundle.name}`**
    Direct extension directory tarballs for manual SFTP/USB extraction into `/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/`.
-4. **`colorsoft-pro-ui.bundle.js`** & **`libkppmods-colorsoft-pro.so`**
-   Individual compiled artifacts for quick inspection or `dev-device.py` live hot-reload.
 
 ## Installing or Upgrading on Kindle via SSH (`[root@kindle us]#`)
 
@@ -458,10 +487,39 @@ def main() -> None:
 curl -L -o /mnt/us/{full_ipk.name} https://raw.githubusercontent.com/AdamX67/kppmods/arena/44cebdc4-kppmods/releases/colorsoft-pro/{full_ipk.name}
 rm -f /var/local/kppmods/state/data/colorsoft-pro.json /mnt/us/.eink-sdk/var/lib/kppmods/data/colorsoft-pro.json
 /bin/sh /mnt/us/.eink-sdk/control/run opkg install --force-reinstall /mnt/us/{full_ipk.name}
-/bin/sh /mnt/us/.eink-sdk/control/run /var/run/eink-sdk/usr/bin/kppmods-start
+/var/local/kppmods/current/bin/kppmod reload
 ```
 
-Open your **default Kindle Home or Library** — the entire stock Kindle UI and top Status Bar render in **Kalam** automatically, with **Quick Settings → Kalam UI Font / Colorsoft Toolkit / Fast Restart** available via a top-down swipe anywhere.
+Within ~4 seconds `KPPMainApp` reloads into **Amazon's newest 2026 Carafe UI** (left navigation sidebar, Jump Back In Home cards, Library Genres/Tags, and Kalam typography), and ~45 seconds later `quickstepd` automatically activates **Swipe-Up to Exit / Hold for Task Switcher**!
+
+To switch back to the classic Kindle UI at any time, toggle **Newest 2026 Kindle UI** off in **Colorsoft Power Toolkit** (or **Settings → Extensions → Colorsoft Pro**) or run:
+```sh
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/enable-2026-ui.sh disable-and-reload
+```
+
+## Verifying the Install
+
+```sh
+# 1. Are the local Carafe weblab/feature files in place?
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/enable-2026-ui.sh status
+# -> enabled
+
+# 2. Are the patched weblabs active inside KPPMainApp?
+cat /proc/$(pidof KPPMainApp)/maps | grep libkppmods-colorsoft
+# -> ... /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/lib/libkppmods-colorsoft-carafe.so
+
+# 3. Is the swipe-up Task Switcher shim loaded in quickstepd?
+cat /proc/$(pidof quickstepd)/maps | grep libkppmods-colorsoft-qsd
+# -> ... libkppmods-colorsoft-qsd.so
+
+# 4. Roll back to the exact stock 5.20.3 UI
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/enable-2026-ui.sh disable-and-reload
+```
+
+Flags that are enabled are restored from `/mnt/us/kppmods-2026-ui-backup/`
+(created on first enable) so disabling returns the device to the exact
+pre-install state — deleting the package (`opkg remove kppmods-colorsoft-pro`)
+also restores the backup automatically.
 """
         )
 

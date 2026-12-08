@@ -53,9 +53,15 @@ const books = [
 ];
 function Library({ isHome }) {
   let bgUrl = null;
+  let carafeMode = false;
+  let showLaunchpad = true;
+  let showGenres = true;
   try {
     const ext = getExtension('colorsoft-pro');
     const bgId = ext.settings.get('homeBackground', 'none');
+    carafeMode = Boolean(ext.settings.get('ui2026Enabled', true));
+    showLaunchpad = Boolean(ext.settings.get('ui2026HomeLaunchpad', true));
+    showGenres = Boolean(ext.settings.get('ui2026Genres', true));
     if (isHome && bgId && bgId !== 'none') {
       bgUrl = `/assets/colorsoft-pro/assets/bg-${bgId}.svg`;
     }
@@ -75,10 +81,73 @@ function Library({ isHome }) {
           : undefined
       }
     >
-      <h2>{isHome ? 'From Your Library (Default Kindle Home)' : 'Your library'}</h2>
+      <h2>
+        {isHome
+          ? carafeMode
+            ? 'Home · 2026 Carafe UI'
+            : 'From Your Library (Classic Kindle Home)'
+          : carafeMode
+            ? 'Library · 2026 Rearchitecture'
+            : 'Your library'}
+      </h2>
+      {carafeMode && isHome && showLaunchpad && (
+        <div
+          style={{
+            border: '2px solid #000',
+            background: '#fff',
+            padding: '10px 12px',
+            marginBottom: 14,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}
+        >
+          <div>
+            <strong style={{ display: 'block', fontSize: 13 }}>
+              Jump Back In · 2026 LaunchPad
+            </strong>
+            <small style={{ color: '#333' }}>
+              The Time Machine · 64% read · Swipe up from bottom for Task Switcher
+            </small>
+          </div>
+          <span
+            style={{
+              background: '#007A33',
+              color: '#fff',
+              fontSize: 11,
+              fontWeight: 700,
+              padding: '2px 7px',
+              border: '1.5px solid #000'
+            }}
+          >
+            CARAFE 5.20.3
+          </span>
+        </div>
+      )}
+      {carafeMode && !isHome && showGenres && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+          {['All Items', 'Sci-Fi', 'Classics', 'Mystery', 'Tags +'].map((chip, i) => (
+            <span
+              key={chip}
+              style={{
+                border: '1.5px solid #000',
+                padding: '2px 9px',
+                fontSize: 12,
+                fontWeight: 700,
+                background: i === 0 ? '#000' : '#fff',
+                color: i === 0 ? '#fff' : '#000'
+              }}
+            >
+              {chip}
+            </span>
+          ))}
+        </div>
+      )}
       <p>
         {isHome
-          ? 'Default Kindle Home UI — rendered in your active UI font & wallpaper'
+          ? carafeMode
+            ? '2026 Carafe Navigation Sidebar + Swipe-Up Task Switcher active'
+            : 'Default Kindle Home UI — rendered in your active UI font & wallpaper'
           : 'Sample catalogue for local development'}
       </p>
       <div className="books">
@@ -337,6 +406,13 @@ function Workbench() {
       return undefined;
     }
   }, []);
+  const previewCarafe = (() => {
+    try {
+      return Boolean(getExtension('colorsoft-pro').settings.get('ui2026Enabled', true));
+    } catch {
+      return false;
+    }
+  })();
   const previewUiFont = (() => {
     try {
       const f = getExtension('colorsoft-pro').settings.get('uiFont', 'kalam');
@@ -596,55 +672,134 @@ function Workbench() {
                     ))}
                   </div>
                 )}
-                <div className="screen-content">
-                  <KindleProvider
-                    firmware={firmware}
-                    applicationId="com.lab126.KPPMainApp"
-                    fontScale={1}
-                  >
-                    <ErrorBoundary
-                      key={route + firmware}
-                      owner={
-                        custom?.owner ||
-                        (route === 'library' && libraryReplacement?.owner) ||
-                        route
-                      }
+                <div
+                  className="screen-content"
+                  style={previewCarafe ? { display: 'flex', flexDirection: 'row' } : undefined}
+                >
+                  {previewCarafe && (
+                    <nav
+                      aria-label="2026 Carafe Sidebar"
+                      style={{
+                        width: 54,
+                        borderRight: '2px solid #000',
+                        background: '#fff',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        paddingTop: 10,
+                        gap: 10,
+                        flexShrink: 0
+                      }}
                     >
-                      {content()}
-                    </ErrorBoundary>
-                  </KindleProvider>
+                      {[
+                        { id: 'home', icon: '⌂', label: 'Home' },
+                        { id: 'library', icon: '▤', label: 'Lib' },
+                        { id: 'colorsoft-pro:vivid-studio', icon: '✦', label: 'Pro' },
+                        { id: 'settings', icon: '⚙', label: 'Cfg' }
+                      ].map((nav) => {
+                        const sel = route === nav.id;
+                        return (
+                          <button
+                            key={nav.id}
+                            onClick={() => setRoute(nav.id)}
+                            title={nav.label}
+                            style={{
+                              width: 40,
+                              height: 44,
+                              border: '2px solid #000',
+                              background: sel ? '#000' : '#fff',
+                              color: sel ? '#fff' : '#000',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              padding: 0,
+                              fontSize: 14,
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <span>{nav.icon}</span>
+                            <span style={{ fontSize: 9 }}>{nav.label}</span>
+                          </button>
+                        );
+                      })}
+                    </nav>
+                  )}
+                  <div style={{ flex: 1, minWidth: 0, height: '100%', overflow: 'auto' }}>
+                    <KindleProvider
+                      firmware={firmware}
+                      applicationId="com.lab126.KPPMainApp"
+                      fontScale={1}
+                    >
+                      <ErrorBoundary
+                        key={route + firmware}
+                        owner={
+                          custom?.owner ||
+                          (route === 'library' && libraryReplacement?.owner) ||
+                          route
+                        }
+                      >
+                        {content()}
+                      </ErrorBoundary>
+                    </KindleProvider>
+                  </div>
                 </div>
-                <footer className="kindle-tabs">
-                  {!tabs.some(
-                    (item) => item.hide && item.stockId === 'chrome.home.button'
-                  ) && (
-                    <button
-                      className={route === 'home' ? 'selected' : ''}
-                      onClick={() => setRoute('home')}
-                    >
-                      Home
-                    </button>
-                  )}
-                  {!tabs.some(
-                    (item) => item.hide && item.stockId === 'chrome.library.button'
-                  ) && (
-                    <button
-                      className={route === 'library' ? 'selected' : ''}
-                      onClick={() => setRoute('library')}
-                    >
-                      {libraryReplacement?.title || 'Library'}
-                    </button>
-                  )}
-                  {visibleTabs.map((item) => (
-                    <button
-                      key={item.id}
-                      className={route === item.id ? 'selected' : ''}
-                      onClick={() => setRoute(item.id)}
-                    >
-                      {item.title}
-                    </button>
-                  ))}
-                </footer>
+                {previewCarafe ? (
+                  <footer
+                    className="kindle-tabs"
+                    style={{
+                      height: 26,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      borderTop: '1.5px solid #000',
+                      background: '#fff'
+                    }}
+                  >
+                    <span
+                      title="2026 Carafe Swipe-Up Gesture Pill"
+                      style={{
+                        width: 112,
+                        height: 5,
+                        borderRadius: 4,
+                        background: '#000',
+                        display: 'inline-block'
+                      }}
+                    />
+                  </footer>
+                ) : (
+                  <footer className="kindle-tabs">
+                    {!tabs.some(
+                      (item) => item.hide && item.stockId === 'chrome.home.button'
+                    ) && (
+                      <button
+                        className={route === 'home' ? 'selected' : ''}
+                        onClick={() => setRoute('home')}
+                      >
+                        Home
+                      </button>
+                    )}
+                    {!tabs.some(
+                      (item) => item.hide && item.stockId === 'chrome.library.button'
+                    ) && (
+                      <button
+                        className={route === 'library' ? 'selected' : ''}
+                        onClick={() => setRoute('library')}
+                      >
+                        {libraryReplacement?.title || 'Library'}
+                      </button>
+                    )}
+                    {visibleTabs.map((item) => (
+                      <button
+                        key={item.id}
+                        className={route === item.id ? 'selected' : ''}
+                        onClick={() => setRoute(item.id)}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </footer>
+                )}
                 {panel && (
                   <>
                     <button
