@@ -221,60 +221,167 @@ function RegisteredSlider({ item }) {
     </label>
   );
 }
+function QuickTile({ icon, label, meta, active, onPress }) {
+  return (
+    <button
+      className={'quick-tile' + (active ? ' active' : '')}
+      onClick={onPress}
+      aria-pressed={active}
+    >
+      <span className="quick-tile-icon">{icon}</span>
+      <span className="quick-tile-label">{label}</span>
+      {meta ? <span className="quick-tile-meta">{meta}</span> : null}
+    </button>
+  );
+}
 function QuickSettings({ close }) {
   const buttons = useRegistry('quickSettings'),
     sliders = useRegistry('sliders');
   const [light, setLight] = useState(14),
-    [wifi, setWifi] = useState(true);
+    [wifi, setWifi] = useState(true),
+    [mode, setMode] = useState('drawer');
+  const carafeOn = (() => {
+    try {
+      return Boolean(getExtension('colorsoft-pro').settings.get('ui2026Enabled', true));
+    } catch {
+      return false;
+    }
+  })();
+  const systemButtons = buttons.filter(
+    (item) => item.order === undefined || item.order < 1
+  );
+  const toolkitButtons = buttons.filter(
+    (item) => item.order !== undefined && item.order >= 1
+  );
   return (
     <div className="quick-panel">
+      <div className="quick-drawer-grip" aria-hidden="true" onClick={close}>
+        <span />
+      </div>
       <div className="quick-title">
-        <h2>Quick settings</h2>
-        <button onClick={close} aria-label="Close quick settings">
+        <div>
+          <h2>Quick settings</h2>
+          <p className="quick-subtitle">
+            {carafeOn ? '2026 Carafe UI · ' : 'Classic Kindle · '}
+            Firmware 5.20.3 · swipe anywhere from the top
+          </p>
+        </div>
+        <button
+          className="quick-close"
+          onClick={close}
+          aria-label="Close quick settings"
+        >
           ×
         </button>
       </div>
-      <div className="quick-buttons">
-        <button onClick={() => setWifi(!wifi)}>
-          <span className="quick-symbol">⌁</span>Wi-Fi {wifi ? 'on' : 'off'}
+      <div
+        className="quick-segment"
+        role="tablist"
+        aria-label="Quick settings category"
+      >
+        <button
+          role="tab"
+          aria-selected={mode === 'drawer'}
+          className={mode === 'drawer' ? 'selected' : ''}
+          onClick={() => setMode('drawer')}
+        >
+          Controls
         </button>
-        <button onClick={() => navigate('KPP_SETTINGS')}>
-          <span className="quick-symbol">⚙</span>All settings
+        <button
+          role="tab"
+          aria-selected={mode === 'toolkit'}
+          className={mode === 'toolkit' ? 'selected' : ''}
+          onClick={() => setMode('toolkit')}
+        >
+          Colorsoft Toolkit
         </button>
-        {buttons.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => {
-              runItem(item);
-              if (item.close !== false) close();
-            }}
-          >
-            {item.icon && <img src={resolveIcon(item.icon)} alt="" />}
-            {item.title}
-          </button>
-        ))}
       </div>
-      <label className="quick-slider">
-        <span>
-          Brightness{' '}
-          <span className="current-value" aria-hidden="true">
-            {light}
-          </span>
-        </span>
-        <input
-          type="range"
-          min="0"
-          max="24"
-          value={light}
-          onChange={(e) => setLight(Number(e.target.value))}
-        />
-      </label>
-      {sliders.map((item) => (
-        <RegisteredSlider key={item.id} item={item} />
-      ))}
-      {!sliders.length && (
-        <p className="quiet">Package sliders appear here when registered.</p>
+      {mode === 'drawer' ? (
+        <>
+          <div className="quick-buttons">
+            <QuickTile
+              icon="⌁"
+              label="Wi-Fi"
+              meta={wifi ? 'On' : 'Off'}
+              active={wifi}
+              onPress={() => setWifi(!wifi)}
+            />
+            <QuickTile icon="☀" label="Brightness" meta={String(light)} />
+            <QuickTile icon="✈" label="Airplane" meta="Off" />
+            <QuickTile icon="≋" label="Flash Refresh" meta="Clear ghosting" />
+            <QuickTile
+              icon="⚙"
+              label="All settings"
+              meta="Kindle settings"
+              onPress={() => navigate('KPP_SETTINGS')}
+            />
+          </div>
+          {systemButtons.length ? (
+            <div className="quick-buttons">
+              {systemButtons.map((item) => (
+                <QuickTile
+                  key={item.id}
+                  icon={<img src={resolveIcon(item.icon)} alt="" />}
+                  label={item.title}
+                  onPress={() => {
+                    runItem(item);
+                    if (item.close !== false) close();
+                  }}
+                />
+              ))}
+            </div>
+          ) : null}
+          <div className="quick-sliders">
+            <label className="quick-slider">
+              <span>
+                Brightness
+                <span className="current-value" aria-hidden="true">
+                  {light}
+                </span>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="24"
+                value={light}
+                onChange={(e) => setLight(Number(e.target.value))}
+              />
+            </label>
+          </div>
+        </>
+      ) : (
+        <>
+          {toolkitButtons.length ? (
+            <div className="quick-buttons">
+              {toolkitButtons.map((item) => (
+                <QuickTile
+                  key={item.id}
+                  icon={<img src={resolveIcon(item.iconOn || item.icon)} alt="" />}
+                  label={item.title}
+                  meta="Colorsoft Pro"
+                  onPress={() => {
+                    runItem(item);
+                    if (item.close !== false) close();
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="quiet">
+              Install Colorsoft Pro to add font, wallpaper and restart tiles here.
+            </p>
+          )}
+          {sliders.map((item) => (
+            <RegisteredSlider key={item.id} item={item} />
+          ))}
+          {!sliders.length ? (
+            <p className="quiet">Package sliders appear here when registered.</p>
+          ) : null}
+        </>
       )}
+      <button className="quick-footer-link" onClick={close}>
+        Done
+      </button>
     </div>
   );
 }
@@ -674,7 +781,11 @@ function Workbench() {
                 )}
                 <div
                   className="screen-content"
-                  style={previewCarafe ? { display: 'flex', flexDirection: 'row' } : undefined}
+                  style={
+                    previewCarafe
+                      ? { display: 'flex', flexDirection: 'row' }
+                      : undefined
+                  }
                 >
                   {previewCarafe && (
                     <nav
@@ -726,7 +837,9 @@ function Workbench() {
                       })}
                     </nav>
                   )}
-                  <div style={{ flex: 1, minWidth: 0, height: '100%', overflow: 'auto' }}>
+                  <div
+                    style={{ flex: 1, minWidth: 0, height: '100%', overflow: 'auto' }}
+                  >
                     <KindleProvider
                       firmware={firmware}
                       applicationId="com.lab126.KPPMainApp"

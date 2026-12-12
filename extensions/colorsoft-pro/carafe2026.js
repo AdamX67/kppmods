@@ -13,6 +13,9 @@
 //      the Toolkit route as a Carafe nav-rail view so the sidebar stays visible.
 //   4. Guards `KPPChromeConfigurationModule.configureChrome` so V2 Carafe chrome
 //      profiles never blank the "Home" title bar.
+//   5. Guarantees a one-tap escape hatch: every chrome profile configured while
+//      inside a collection / book collection (or any view with no back control)
+//      gets a back button, so you can never get trapped in a sub-collection.
 
 /* global global */
 function getGlobalScope() {
@@ -149,6 +152,60 @@ function findCarafeModules(extension) {
   return found;
 }
 
+// Views that legitimately have no back affordance of their own; anything else
+// rendered as a chrome profile must offer a way out (see FR-3).
+const NO_BACK_SAFE_IDS = ['KPP_HOME', 'KPP_SETTINGS', 'KPP_LIBRARY'];
+const TOOLKIT_ROUTE_TOKEN = 'KPP_MOD_COLORSOFT_PRO_VIVID_STUDIO';
+
+function isBackButton(button) {
+  if (!button || typeof button !== 'object') return false;
+  const haystack = [button.id, button.name, button.label, button.title, button.action]
+    .filter((value) => typeof value === 'string')
+    .join(' ');
+  return /back|return|previous|nav-?up|parent|exit-?collection|close/i.test(haystack);
+}
+
+function isCollectionProfile(config) {
+  if (!config || !config.appId) return false;
+  const appId = String(config.appId);
+  if (NO_BACK_SAFE_IDS.indexOf(appId) >= 0) return false;
+  if (appId.indexOf(TOOLKIT_ROUTE_TOKEN) >= 0) return false;
+  return /collection|group|folder|book-?list|browse|shelf|tag/i.test(appId);
+}
+
+/**
+ * Some firmware builds hand the collection grid a chrome profile whose navbar
+ * carries only search/overflow buttons — with the Carafe rail hidden there was
+ * no way back to the Library. Adding a single back control fixes that without
+ * touching collection state.
+ */
+function ensureBackButton(config) {
+  const navbar = config.navBarConfig || config.topNavBar || config.navBar || null;
+  if (!navbar || typeof navbar !== 'object') return config;
+  const key = ['buttonsConfig', 'buttons', 'navBarButtons'].find((name) =>
+    Array.isArray(navbar[name])
+  );
+  const list = key ? navbar[key] : [];
+  if (list.some(isBackButton)) return config;
+
+  const back = {
+    id: 'colorsoft-back',
+    name: 'colorsoft-back',
+    label: 'Back',
+    title: 'Back',
+    action: 'default',
+    state: 'enabled',
+    handling: 'system',
+    uri: 'back',
+    accessibilityLabel: 'Back'
+  };
+  // Never mutate the caller's config object: stock profiles are reused verbatim.
+  const next = Object.assign({}, config);
+  next.navBarConfig = Object.assign({}, navbar);
+  next.navBarConfig[key || 'buttonsConfig'] = [back].concat(list);
+  return next;
+}
+
 export function install2026CarafeEnhancements(extension, studioRoute) {
   const { React, RN } = extension;
   if (!React || !RN) return;
@@ -174,6 +231,23 @@ export function install2026CarafeEnhancements(extension, studioRoute) {
           }
           if (!copy.title) copy.title = 'Home';
           config = copy;
+        }
+        // Escape hatch for collections / book collections / nested browse views.
+        if (
+          extension.settings.get('ui2026ExitFix', true) &&
+          isCollectionProfile(config)
+        ) {
+          config = ensureBackButton(config);
+          // Carafe hides the nav rail when a view asks for hidden bottom chrome;
+          // keeping the rail visible guarantees a second way out of the grid.
+          if (extension.settings.get('ui2026KeepRailInCollections', true)) {
+            const bottom = Object.assign(
+              { hideBottomChrome: false },
+              config.bottomChromeConfig || {}
+            );
+            bottom.hideBottomChrome = false;
+            config = Object.assign({}, config, { bottomChromeConfig: bottom });
+          }
         }
         return origConfigure(config, opts);
       };
@@ -314,7 +388,7 @@ export function install2026CarafeEnhancements(extension, studioRoute) {
         const PatchedSidebar = function ColorsoftCarafeSidebar(props) {
           const selected = Boolean(
             props &&
-              (props.activeNavItem === routeToken || props.activeAppID === routeToken)
+            (props.activeNavItem === routeToken || props.activeAppID === routeToken)
           );
           return injectSidebar(OrigSidebar(props), selected);
         };

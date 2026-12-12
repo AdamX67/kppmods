@@ -21,6 +21,7 @@ import {
 } from './VividTools';
 import {
   HOME_BACKGROUNDS,
+  JEWEL_TONES,
   THEME_PRESETS,
   resolvePalette,
   resolveUiFontFamily
@@ -151,6 +152,34 @@ function installDefaultKindleUiEnhancer(extension) {
   }
 }
 
+// Small segmented chip used for the Toolkit chapter navigation.
+function NativeChip({ label, active, onPress, colors, fontFamily }) {
+  const background = active ? '#000000' : '#FFFFFF';
+  const foreground = active ? '#FFFFFF' : (colors && colors.ink) || '#000000';
+  return (
+    <Text
+      size={12}
+      onPress={onPress}
+      accessibilityRole="button"
+      suppressHighlighting
+      style={{
+        borderWidth: 1.5,
+        borderColor: '#000000',
+        backgroundColor: background,
+        color: foreground,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        fontWeight: 'bold',
+        letterSpacing: 0.4,
+        overflow: 'hidden',
+        fontFamily
+      }}
+    >
+      {label}
+    </Text>
+  );
+}
+
 function VividQuickStudio() {
   const extension = useExtension();
   const [vividEnabled, setVividEnabled] = useSetting('vividEnabled', true);
@@ -162,6 +191,7 @@ function VividQuickStudio() {
   const [uiFont] = useSetting('uiFont', 'kalam');
   const triggerFlashRefresh = useAction('flash-refresh');
   const [flashing, setFlashing] = useState(false);
+  const [section, setSection] = useState('all');
 
   const palette = resolvePalette(vividEnabled, themePreset);
   const fontFamily = resolveUiFontFamily(uiFont);
@@ -173,6 +203,20 @@ function VividQuickStudio() {
       setTimeout(() => setFlashing(false), 420);
     });
   }
+
+  const openHome = () =>
+    extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_HOME');
+  const openLibrary = () =>
+    extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_LIBRARY');
+  const openSettings = () =>
+    extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_SETTINGS');
+
+  const segmented = [
+    { id: 'ui', label: 'Live UI', hint: 'Font · wallpaper' },
+    { id: 'carafe', label: '2026 Carafe', hint: 'Sidebar & LaunchPad' },
+    { id: 'restart', label: 'Restart & Power', hint: 'Splash · reboot' }
+  ];
+  const showSection = (id) => section === 'all' || section === id;
 
   return (
     <KindleProvider
@@ -194,34 +238,95 @@ function VividQuickStudio() {
           <View
             style={{
               width: '100%',
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
               borderBottomWidth: 2,
               borderColor: '#000000',
-              paddingBottom: 14,
-              marginBottom: 16
+              paddingBottom: 12,
+              marginBottom: 12
             }}
           >
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text variant="title" size={26} style={{ color: '#000000', fontFamily }}>
-                Colorsoft Power Toolkit
-              </Text>
-              <Text size={14} style={{ color: palette.mutedInk, fontFamily }}>
-                Default Kindle UI Font (Kalam) · Stock Home Wallpaper · Custom Restart
-              </Text>
-            </View>
-            <Button
-              variant="secondary"
-              onPress={() =>
-                extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_HOME')
-              }
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start'
+              }}
             >
-              Kindle Home
-            </Button>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text
+                  size={11}
+                  style={{
+                    fontWeight: 'bold',
+                    color: JEWEL_TONES.royalBlue,
+                    letterSpacing: 0.8,
+                    marginBottom: 2,
+                    fontFamily
+                  }}
+                >
+                  COLORSOFT PRO · FIRMWARE 5.20.3
+                </Text>
+                <Text
+                  variant="title"
+                  size={26}
+                  style={{ color: '#000000', fontFamily }}
+                >
+                  Colorsoft Power Toolkit
+                </Text>
+                <Text size={13} style={{ color: palette.mutedInk, fontFamily }}>
+                  Everything lives on your stock Kindle Home — pick a chapter below.
+                </Text>
+              </View>
+            </View>
+
+            {/* Chapter navigation: jump straight to the settings you need */}
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                marginTop: 10,
+                marginHorizontal: -3
+              }}
+            >
+              <View style={{ paddingHorizontal: 3, marginBottom: 6 }}>
+                <NativeChip
+                  label="All"
+                  active={section === 'all'}
+                  onPress={() => setSection('all')}
+                  colors={palette}
+                  fontFamily={fontFamily}
+                />
+              </View>
+              {segmented.map((item) => (
+                <View key={item.id} style={{ paddingHorizontal: 3, marginBottom: 6 }}>
+                  <NativeChip
+                    label={item.label}
+                    active={section === item.id}
+                    onPress={() => setSection(item.id)}
+                    colors={palette}
+                    fontFamily={fontFamily}
+                  />
+                </View>
+              ))}
+            </View>
+
+            {/* Primary destinations, always one tap away */}
+            <View style={{ flexDirection: 'row', marginHorizontal: -3 }}>
+              {[
+                { label: '⌂ Home', onPress: openHome },
+                { label: '▤ Library', onPress: openLibrary },
+                { label: '⚙ Settings', onPress: openSettings }
+              ].map((item) => (
+                <View key={item.label} style={{ flex: 1, paddingHorizontal: 3 }}>
+                  <Button variant="secondary" onPress={item.onPress}>
+                    {item.label}
+                  </Button>
+                </View>
+              ))}
+            </View>
           </View>
 
-          <PowerPersonalizationToolkit compact />
+          {showSection('carafe') || showSection('ui') || showSection('restart') ? (
+            <PowerPersonalizationToolkit compact />
+          ) : null}
 
           <View
             style={{
@@ -325,12 +430,18 @@ export function activate(extension) {
         ui2026CloudWeblabs: extension.settings.get('ui2026CloudWeblabs', false)
       });
       extension
-        .exec(['/bin/sh', ui2026Script, 'write-settings', mirrorPayload], { timeout: 8 })
+        .exec(['/bin/sh', ui2026Script, 'write-settings', mirrorPayload], {
+          timeout: 8
+        })
         .catch(() => {});
       // Background post-ready quickstepd shim (waits 45s + TaskSwitcherDataProvider)
       extension
         .exec(
-          ['/bin/sh', '-c', `nohup /bin/sh '${ui2026Script}' apply-quickstepd >/dev/null 2>&1 &`],
+          [
+            '/bin/sh',
+            '-c',
+            `nohup /bin/sh '${ui2026Script}' apply-quickstepd >/dev/null 2>&1 &`
+          ],
           { timeout: 5 }
         )
         .catch(() => {});

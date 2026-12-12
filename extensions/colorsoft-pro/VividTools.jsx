@@ -28,6 +28,95 @@ function NativeButton({ onClicked, onPress, type: _type, active: _active, ...res
   return <Pressable onPress={onPress || onClicked} {...rest} />;
 }
 
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+const OWNER_NAME_SUGGESTIONS = ['My Kindle', 'Alex', 'Sam', 'Jordan', 'Reading Room'];
+
+function nextOwnerName(current) {
+  const idx = OWNER_NAME_SUGGESTIONS.indexOf(current);
+  return OWNER_NAME_SUGGESTIONS[(idx + 1) % OWNER_NAME_SUGGESTIONS.length];
+}
+
+// Time-of-day greeting for the personalized restart splash.
+function resolveGreeting(date) {
+  const hour = date.getHours();
+  if (hour < 5) return 'Still up reading?';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  if (hour < 22) return 'Good evening';
+  return 'Happy late-night reading';
+}
+
+// Section caption for Settings pages: keeps related rows visually grouped
+// without needing a stock section-list widget.
+export function GroupHeader({ title, hint }) {
+  return (
+    <View
+      style={{
+        width: '100%',
+        paddingTop: 10,
+        paddingBottom: 6
+      }}
+    >
+      <Text
+        size={12}
+        style={{
+          fontWeight: 'bold',
+          color: '#000000',
+          letterSpacing: 0.7
+        }}
+      >
+        {String(title).toUpperCase()}
+      </Text>
+      {hint ? (
+        <Text size={11} style={{ color: '#666666', marginTop: 1 }}>
+          {hint}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+// Small grouped section header used to restructure the Toolkit into readable
+// chapters instead of one long undifferentiated scroll.
+export function ToolkitSectionHeader({ title, hint, accent, fontFamily }) {
+  return (
+    <View style={{ width: '100%', marginBottom: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View
+          style={{
+            width: 10,
+            height: 22,
+            backgroundColor: accent || JEWEL_TONES.royalBlue,
+            borderWidth: 2,
+            borderColor: '#000000',
+            marginRight: 8
+          }}
+        />
+        <Text
+          size={15}
+          style={{
+            flex: 1,
+            fontWeight: 'bold',
+            color: '#000000',
+            letterSpacing: 0.6,
+            fontFamily
+          }}
+        >
+          {String(title).toUpperCase()}
+        </Text>
+      </View>
+      {hint ? (
+        <Text size={12} style={{ color: '#555555', marginTop: 2, fontFamily }}>
+          {hint}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function Carafe2026FeatureCard({ fontFamily, onTriggerRestart }) {
   const extension = useExtension();
   const [ui2026Enabled, setUi2026Enabled] = useSetting('ui2026Enabled', true);
@@ -46,6 +135,7 @@ export function Carafe2026FeatureCard({ fontFamily, onTriggerRestart }) {
     'ui2026CloudWeblabs',
     false
   );
+  const [ui2026ExitFix, setUi2026ExitFix] = useSetting('ui2026ExitFix', true);
   const [flagDiskStatus, setFlagDiskStatus] = useState('checking');
   const [applyBanner, setApplyBanner] = useState('');
 
@@ -136,7 +226,9 @@ export function Carafe2026FeatureCard({ fontFamily, onTriggerRestart }) {
           if (typeof onTriggerRestart === 'function') {
             onTriggerRestart('ui');
           } else {
-            extension.exec(['/bin/sh', scriptPath, 'reload'], { timeout: 6 }).catch(() => {});
+            extension
+              .exec(['/bin/sh', scriptPath, 'reload'], { timeout: 6 })
+              .catch(() => {});
           }
         }
       })
@@ -271,9 +363,36 @@ export function Carafe2026FeatureCard({ fontFamily, onTriggerRestart }) {
             onValueChange={(next) => toggleMaster2026(next)}
           />
         </SettingsRow>
+        <View
+          style={{ height: 1.5, backgroundColor: '#000000', marginHorizontal: 12 }}
+        />
+        <SettingsRow
+          title="Collection Escape Fix (back button + keeps sidebar)"
+          description="Adds a Back control and keeps the Carafe sidebar visible inside collections and book collections, so you can always leave them."
+          style={{ borderBottomWidth: 0, minHeight: 82, paddingVertical: 8 }}
+        >
+          <SettingsToggle
+            value={ui2026ExitFix}
+            onValueChange={(next) => {
+              setUi2026ExitFix(next);
+              setApplyBanner(
+                next
+                  ? 'Collection Escape Fix on — reopen a collection to see the Back button.'
+                  : 'Collection Escape Fix off — stock collection chrome restored.'
+              );
+            }}
+          />
+        </SettingsRow>
       </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginBottom: 10 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          marginHorizontal: -4,
+          marginBottom: 10
+        }}
+      >
         {featurePills.map((item) => {
           const active = Boolean(item.value) && ui2026Enabled;
           const bg = active ? JEWEL_TONES.royalBlue : '#FFFFFF';
@@ -681,15 +800,32 @@ export function CustomRestartSplashOverlay() {
     '“Every page in full Kaleido 3 color.”'
   );
   const [uiFont] = useSetting('uiFont', 'kalam');
+  const [ownerName] = useSetting('restartOwnerName', 'My Kindle');
+  const [showGreeting] = useSetting('restartShowGreeting', true);
   const [activeMode, setActiveMode] = useState(null); // null | 'preview' | 'ui' | 'device'
   const [stepPct, setStepPct] = useState(28);
+  const [now, setNow] = useState(() => new Date());
 
   const fontFamily = resolveUiFontFamily(uiFont);
   const spec =
     RESTART_THEMES.find((item) => item.id === restartTheme) || RESTART_THEMES[0];
+  const greeting = resolveGreeting(now);
+  const clockLabel = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  const dateLabel = now.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric'
+  });
+
+  useEffect(() => {
+    if (!activeMode) return undefined;
+    const timer = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(timer);
+  }, [activeMode]);
 
   const startSplash = useCallback(
     (mode) => {
+      setNow(new Date());
       setActiveMode(mode);
       setStepPct(28);
       setTimeout(() => setStepPct(66), 450);
@@ -704,7 +840,14 @@ export function CustomRestartSplashOverlay() {
         const subcmd = mode === 'device' ? 'reboot-device' : 'restart-ui';
         extension
           .exec(
-            ['/bin/sh', `${extension.root}/system-customizer.sh`, subcmd, restartTheme],
+            [
+              '/bin/sh',
+              `${extension.root}/system-customizer.sh`,
+              subcmd,
+              restartTheme,
+              ownerName || 'My Kindle',
+              showGreeting ? '1' : '0'
+            ],
             { timeout: 10 }
           )
           .catch(() => {});
@@ -712,7 +855,7 @@ export function CustomRestartSplashOverlay() {
         setTimeout(() => setActiveMode(null), 2400);
       }
     },
-    [extension, restartTheme]
+    [extension, restartTheme, ownerName, showGreeting]
   );
 
   useEvent('colorsoft:trigger-restart-screen', (payload) => {
@@ -797,6 +940,51 @@ export function CustomRestartSplashOverlay() {
             </Text>
           </View>
 
+          {showGreeting ? (
+            <Text
+              size={17}
+              style={{
+                fontWeight: 'bold',
+                color: spec.accent,
+                marginBottom: 2,
+                textAlign: 'center',
+                fontFamily
+              }}
+            >
+              {greeting}, {ownerName || 'Kindle'}.
+            </Text>
+          ) : null}
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 8
+            }}
+          >
+            <View
+              style={{
+                borderWidth: 2,
+                borderColor: '#000000',
+                backgroundColor: '#FFFFFF',
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+                marginRight: 6
+              }}
+            >
+              <Text
+                size={13}
+                style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+              >
+                {clockLabel}
+              </Text>
+            </View>
+            <Text size={13} style={{ color: '#333333', fontFamily }}>
+              {dateLabel}
+            </Text>
+          </View>
+
           <Text
             variant="title"
             size={26}
@@ -847,13 +1035,33 @@ export function CustomRestartSplashOverlay() {
             style={{
               fontWeight: 'bold',
               color: '#000000',
-              marginBottom: activeMode === 'preview' ? 14 : 4,
+              marginBottom: 10,
               textAlign: 'center',
               fontFamily
             }}
           >
             {restartQuote}
           </Text>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginBottom: activeMode === 'preview' ? 14 : 4
+            }}
+          >
+            <View
+              style={{
+                width: 7,
+                height: 7,
+                backgroundColor: spec.accent,
+                marginRight: 6
+              }}
+            />
+            <Text size={11} style={{ color: '#444444', fontFamily }}>
+              COLORSOFT PRO · KALEIDO 3 · FIRMWARE 5.20.3
+            </Text>
+          </View>
 
           {activeMode === 'preview' ? (
             <Button variant="secondary" onPress={() => setActiveMode(null)}>
@@ -866,7 +1074,9 @@ export function CustomRestartSplashOverlay() {
   );
 }
 
-export function PowerPersonalizationToolkit({ compact = false }) {
+// `section` lets the Toolkit page render one chapter at a time ('quick',
+// 'carafe', 'ui', 'restart') or every chapter ('all').
+export function PowerPersonalizationToolkit({ compact = false, section = 'all' }) {
   const extension = useExtension();
   const [uiFont, setUiFont] = useSetting('uiFont', 'kalam');
   const [homeBackground, setHomeBackground] = useSetting('homeBackground', 'none');
@@ -875,12 +1085,30 @@ export function PowerPersonalizationToolkit({ compact = false }) {
     'restartQuote',
     '“Every page in full Kaleido 3 color.”'
   );
+  const [restartOwnerName, setRestartOwnerName] = useSetting(
+    'restartOwnerName',
+    'My Kindle'
+  );
+  const [restartShowGreeting, setRestartShowGreeting] = useSetting(
+    'restartShowGreeting',
+    true
+  );
   const [vividEnabled, setVividEnabled] = useSetting('vividEnabled', true);
   const [customWallpapers, setCustomWallpapers] = useState([]);
   const [syncStatus, setSyncStatus] = useState('');
 
   const triggerFlashRefresh = useAction('flash-refresh');
   const fontFamily = resolveUiFontFamily(uiFont);
+
+  const show = (id) => section === 'all' || section === id;
+  const sectionHeader = (title, hint, accent) => (
+    <ToolkitSectionHeader
+      title={title}
+      hint={hint}
+      accent={accent}
+      fontFamily={fontFamily}
+    />
+  );
 
   const scanWallpapers = useCallback(() => {
     if (typeof extension.exec !== 'function') return;
@@ -957,590 +1185,748 @@ export function PowerPersonalizationToolkit({ compact = false }) {
 
   return (
     <View style={{ width: '100%' }}>
-      {/* 1. Fast One-Tap Quick Actions Bar */}
-      <View
-        style={{
-          width: '100%',
-          borderWidth: 2,
-          borderColor: '#000000',
-          backgroundColor: '#FFFFFF',
-          padding: 12,
-          marginBottom: 14
-        }}
-      >
-        <Text
-          size={12}
-          style={{
-            fontWeight: 'bold',
-            color: JEWEL_TONES.royalBlue,
-            marginBottom: 8,
-            fontFamily
-          }}
-        >
-          DEFAULT KINDLE UI · INSTANT ACTIONS (NO EXTRA LAUNCHER)
-        </Text>
-
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
-          <View style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}>
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Toggle Kalam UI Font"
-              type={0}
-              active={false}
-              onClicked={() => selectUiFont(uiFont === 'kalam' ? 'ember' : 'kalam')}
-              style={{
-                width: '100%',
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: uiFont === 'kalam' ? JEWEL_TONES.royalBlue : '#FFFFFF',
-                paddingVertical: 10,
-                paddingHorizontal: 10,
-                alignItems: 'center'
-              }}
-            >
-              <Text
-                size={14}
-                style={{
-                  fontWeight: 'bold',
-                  color: uiFont === 'kalam' ? '#FFFFFF' : '#000000',
-                  backgroundColor:
-                    uiFont === 'kalam' ? JEWEL_TONES.royalBlue : '#FFFFFF',
-                  fontFamily: 'Kalam'
-                }}
-              >
-                {uiFont === 'kalam' ? '✓ Kalam Default UI ON' : 'Aa Use Kalam UI Font'}
-              </Text>
-            </NativeButton>
-          </View>
-
-          <View style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}>
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Flash Refresh Screen"
-              type={0}
-              active={false}
-              onClicked={() => triggerFlashRefresh()}
-              style={{
-                width: '100%',
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: '#FFFFFF',
-                paddingVertical: 10,
-                paddingHorizontal: 10,
-                alignItems: 'center'
-              }}
-            >
-              <Text
-                size={14}
-                style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
-              >
-                ⚡ Clear Ghosting
-              </Text>
-            </NativeButton>
-          </View>
-
-          <View style={{ width: '50%', paddingHorizontal: 4 }}>
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Return to Stock Kindle Home"
-              type={0}
-              active={false}
-              onClicked={() =>
-                extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_HOME')
-              }
-              style={{
-                width: '100%',
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: '#FFFFFF',
-                paddingVertical: 10,
-                paddingHorizontal: 10,
-                alignItems: 'center'
-              }}
-            >
-              <Text
-                size={14}
-                style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
-              >
-                ⌂ Back to Kindle Home
-              </Text>
-            </NativeButton>
-          </View>
-
-          <View style={{ width: '50%', paddingHorizontal: 4 }}>
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Fast Restart Kindle UI"
-              type={0}
-              active={false}
-              onClicked={() => emitRestartScreen('ui')}
-              style={{
-                width: '100%',
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: JEWEL_TONES.crimson,
-                paddingVertical: 10,
-                paddingHorizontal: 10,
-                alignItems: 'center'
-              }}
-            >
-              <Text
-                size={14}
-                style={{
-                  fontWeight: 'bold',
-                  color: '#FFFFFF',
-                  backgroundColor: JEWEL_TONES.crimson,
-                  fontFamily
-                }}
-              >
-                ↻ Apply & Restart UI
-              </Text>
-            </NativeButton>
-          </View>
-        </View>
-
-        {syncStatus ? (
-          <Text
-            size={13}
+      {show('quick')
+        ? sectionHeader(
+            'Quick Actions',
+            'Instant, no-launcher changes to the live stock Kindle UI',
+            JEWEL_TONES.crimson
+          )
+        : null}
+      {show('quick') ? (
+        <>
+          {/* 1. Fast One-Tap Quick Actions Bar */}
+          <View
             style={{
-              color: JEWEL_TONES.emerald,
-              fontWeight: 'bold',
-              marginTop: 8,
-              fontFamily
-            }}
-          >
-            {syncStatus}
-          </Text>
-        ) : null}
-      </View>
-
-      {/* 1.5 Newest 2026 Kindle UI ("Carafe" · 5.20.3) */}
-      <Carafe2026FeatureCard
-        fontFamily={fontFamily}
-        onTriggerRestart={(mode) => emitRestartScreen(mode)}
-      />
-
-      {/* 2. Default Kindle UI Font Engine (Kalam / Bookerly / Stock Ember) */}
-      <View
-        style={{
-          width: '100%',
-          borderWidth: 2,
-          borderColor: '#000000',
-          backgroundColor: '#FFFFFF',
-          padding: 14,
-          marginBottom: 14
-        }}
-      >
-        <Text
-          variant="title"
-          size={19}
-          style={{ color: '#000000', marginBottom: 4, fontFamily }}
-        >
-          Default Kindle UI Font (Stock Home, Library & Menus)
-        </Text>
-        <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
-          Hooks Pango & React Native text directly inside stock `KPPMainApp` and Status
-          Bar — zero custom launcher required.
-        </Text>
-
-        <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
-          {UI_FONT_OPTIONS.map((opt) => {
-            const active = uiFont === opt.id;
-            const bg = active ? '#000000' : '#FFFFFF';
-            const fg = active ? '#FFFFFF' : '#000000';
-            return (
-              <View key={opt.id} style={{ width: '33.333%', paddingHorizontal: 4 }}>
-                <NativeButton
-                  accessibilityRole="button"
-                  accessibilityLabel={`Select font ${opt.label}`}
-                  type={0}
-                  active={false}
-                  onClicked={() => selectUiFont(opt.id)}
-                  style={{
-                    width: '100%',
-                    borderWidth: 2,
-                    borderColor: '#000000',
-                    backgroundColor: bg,
-                    padding: 10,
-                    alignItems: 'flex-start'
-                  }}
-                >
-                  <Text
-                    size={20}
-                    style={{
-                      fontWeight: 'bold',
-                      color: fg,
-                      backgroundColor: bg,
-                      fontFamily: opt.family,
-                      marginBottom: 2
-                    }}
-                  >
-                    Aa Bb
-                  </Text>
-                  <Text
-                    size={13}
-                    numberOfLines={1}
-                    style={{
-                      fontWeight: 'bold',
-                      color: fg,
-                      backgroundColor: bg,
-                      fontFamily: opt.family
-                    }}
-                  >
-                    {opt.label}
-                  </Text>
-                </NativeButton>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* 3. Custom Wallpaper for Stock Kindle Home Screen */}
-      <View
-        style={{
-          width: '100%',
-          borderWidth: 2,
-          borderColor: '#000000',
-          backgroundColor: '#FFFFFF',
-          padding: 14,
-          marginBottom: 14
-        }}
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 4
-          }}
-        >
-          <Text variant="title" size={19} style={{ color: '#000000', fontFamily }}>
-            Stock Kindle Home Screen Background
-          </Text>
-          <NativeButton
-            accessibilityRole="button"
-            accessibilityLabel="Rescan /mnt/us/wallpapers"
-            type={0}
-            active={false}
-            onClicked={scanWallpapers}
-            style={{
+              width: '100%',
               borderWidth: 2,
               borderColor: '#000000',
               backgroundColor: '#FFFFFF',
-              paddingHorizontal: 8,
-              paddingVertical: 3
+              padding: 12,
+              marginBottom: 14
             }}
           >
             <Text
               size={12}
-              style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+              style={{
+                fontWeight: 'bold',
+                color: JEWEL_TONES.royalBlue,
+                marginBottom: 8,
+                fontFamily
+              }}
             >
-              ↻ Scan /mnt/us/wallpapers
+              DEFAULT KINDLE UI · INSTANT ACTIONS (NO EXTRA LAUNCHER)
             </Text>
-          </NativeButton>
-        </View>
-        <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
-          Layers a custom Kaleido 3 wallpaper behind your real stock Kindle Home feed
-          (books open 100% natively). Drop any `.png`/`.jpg` into `/mnt/us/wallpapers/`.
-        </Text>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
-          {allWallpapers.map((wp) => {
-            const active = homeBackground === wp.id;
-            const pillBg = active ? '#000000' : wp.accent;
-            return (
-              <View
-                key={wp.id}
-                style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}
-              >
+            <View
+              style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}
+            >
+              <View style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}>
                 <NativeButton
                   accessibilityRole="button"
-                  accessibilityLabel={`Wallpaper ${wp.label}`}
+                  accessibilityLabel="Toggle Kalam UI Font"
                   type={0}
                   active={false}
-                  onClicked={() => setHomeBackground(wp.id)}
-                  style={{
-                    width: '100%',
-                    borderWidth: active ? 3 : 2,
-                    borderColor: '#000000',
-                    backgroundColor: '#FFFFFF',
-                    alignItems: 'stretch'
-                  }}
-                >
-                  <View
-                    style={{
-                      width: '100%',
-                      height: 64,
-                      backgroundColor: wp.paperFallback,
-                      borderBottomWidth: 2,
-                      borderColor: '#000000',
-                      overflow: 'hidden',
-                      justifyContent: 'center',
-                      alignItems: 'center'
-                    }}
-                  >
-                    {wp.source ? (
-                      <Image
-                        source={wp.source}
-                        resizeMode="cover"
-                        invertInDarkMode={false}
-                        style={{ width: '100%', height: 64 }}
-                      />
-                    ) : (
-                      <Text
-                        size={12}
-                        style={{ fontWeight: 'bold', color: '#333333', fontFamily }}
-                      >
-                        Stock White Surface
-                      </Text>
-                    )}
-                  </View>
-                  <View
-                    style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 6,
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center'
-                    }}
-                  >
-                    <Text
-                      size={13}
-                      numberOfLines={1}
-                      style={{
-                        flex: 1,
-                        fontWeight: 'bold',
-                        color: '#000000',
-                        marginRight: 6,
-                        fontFamily
-                      }}
-                    >
-                      {wp.label}
-                    </Text>
-                    <View
-                      style={{
-                        backgroundColor: pillBg,
-                        paddingHorizontal: 6,
-                        paddingVertical: 2
-                      }}
-                    >
-                      <Text
-                        size={10}
-                        style={{
-                          fontWeight: 'bold',
-                          color: '#FFFFFF',
-                          backgroundColor: pillBg,
-                          fontFamily
-                        }}
-                      >
-                        {active ? 'ON' : wp.tag}
-                      </Text>
-                    </View>
-                  </View>
-                </NativeButton>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* 4. Customized Restart Screen Designer & Power Controls */}
-      <View
-        style={{
-          width: '100%',
-          borderWidth: 2,
-          borderColor: '#000000',
-          backgroundColor: '#FFFFFF',
-          padding: 14,
-          marginBottom: 14
-        }}
-      >
-        <Text
-          variant="title"
-          size={19}
-          style={{ color: '#000000', marginBottom: 4, fontFamily }}
-        >
-          Customized Restart Screen & Power Controls
-        </Text>
-        <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
-          Customize your Kindle restart splash (or place
-          `/mnt/us/wallpapers/restart.png` for custom `eips` boot art).
-        </Text>
-
-        <View style={{ flexDirection: 'row', marginHorizontal: -4, marginBottom: 10 }}>
-          {RESTART_THEMES.map((rt) => {
-            const active = restartTheme === rt.id;
-            const bg = active ? rt.accent : '#FFFFFF';
-            const fg = active ? '#FFFFFF' : '#000000';
-            return (
-              <View key={rt.id} style={{ width: '33.333%', paddingHorizontal: 4 }}>
-                <NativeButton
-                  accessibilityRole="button"
-                  accessibilityLabel={`Restart screen ${rt.label}`}
-                  type={0}
-                  active={false}
-                  onClicked={() => setRestartTheme(rt.id)}
+                  onClicked={() => selectUiFont(uiFont === 'kalam' ? 'ember' : 'kalam')}
                   style={{
                     width: '100%',
                     borderWidth: 2,
                     borderColor: '#000000',
-                    backgroundColor: bg,
-                    padding: 8,
+                    backgroundColor:
+                      uiFont === 'kalam' ? JEWEL_TONES.royalBlue : '#FFFFFF',
+                    paddingVertical: 10,
+                    paddingHorizontal: 10,
                     alignItems: 'center'
                   }}
                 >
                   <Text
-                    size={12}
-                    numberOfLines={1}
+                    size={14}
                     style={{
                       fontWeight: 'bold',
-                      color: fg,
-                      backgroundColor: bg,
-                      fontFamily
+                      color: uiFont === 'kalam' ? '#FFFFFF' : '#000000',
+                      backgroundColor:
+                        uiFont === 'kalam' ? JEWEL_TONES.royalBlue : '#FFFFFF',
+                      fontFamily: 'Kalam'
                     }}
                   >
-                    {active ? `✓ ${rt.label}` : rt.label}
+                    {uiFont === 'kalam'
+                      ? '✓ Kalam Default UI ON'
+                      : 'Aa Use Kalam UI Font'}
                   </Text>
                 </NativeButton>
               </View>
-            );
-          })}
-        </View>
 
-        <NativeButton
-          accessibilityRole="button"
-          accessibilityLabel="Cycle restart screen motto"
-          type={0}
-          active={false}
-          onClicked={cycleQuote}
-          style={{
-            width: '100%',
-            borderWidth: 2,
-            borderColor: '#000000',
-            backgroundColor: '#F8F8F8',
-            paddingHorizontal: 10,
-            paddingVertical: 8,
-            marginBottom: 10,
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}
-        >
-          <Text
-            size={13}
-            numberOfLines={1}
-            style={{
-              flex: 1,
-              fontWeight: 'bold',
-              color: '#000000',
-              backgroundColor: '#F8F8F8',
-              marginRight: 8,
-              fontFamily
-            }}
-          >
-            Splash Quote: {restartQuote}
-          </Text>
-          <Text
-            size={12}
-            style={{
-              fontWeight: 'bold',
-              color: JEWEL_TONES.royalBlue,
-              backgroundColor: '#F8F8F8',
-              fontFamily
-            }}
-          >
-            Tap to change ›
-          </Text>
-        </NativeButton>
+              <View style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}>
+                <NativeButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Flash Refresh Screen"
+                  type={0}
+                  active={false}
+                  onClicked={() => triggerFlashRefresh()}
+                  style={{
+                    width: '100%',
+                    borderWidth: 2,
+                    borderColor: '#000000',
+                    backgroundColor: '#FFFFFF',
+                    paddingVertical: 10,
+                    paddingHorizontal: 10,
+                    alignItems: 'center'
+                  }}
+                >
+                  <Text
+                    size={14}
+                    style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+                  >
+                    ⚡ Clear Ghosting
+                  </Text>
+                </NativeButton>
+              </View>
 
-        <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
-          <View style={{ width: '33.333%', paddingHorizontal: 4 }}>
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Preview Restart Screen"
-              type={0}
-              active={false}
-              onClicked={() => emitRestartScreen('preview')}
-              style={{
-                width: '100%',
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: '#FFFFFF',
-                paddingVertical: 10,
-                alignItems: 'center'
-              }}
-            >
-              <Text
-                size={13}
-                style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
-              >
-                👁 Preview
-              </Text>
-            </NativeButton>
-          </View>
+              <View style={{ width: '50%', paddingHorizontal: 4 }}>
+                <NativeButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Return to Stock Kindle Home"
+                  type={0}
+                  active={false}
+                  onClicked={() =>
+                    extension.navigate('app://com.lab126.KPPMainApp/?view=KPP_HOME')
+                  }
+                  style={{
+                    width: '100%',
+                    borderWidth: 2,
+                    borderColor: '#000000',
+                    backgroundColor: '#FFFFFF',
+                    paddingVertical: 10,
+                    paddingHorizontal: 10,
+                    alignItems: 'center'
+                  }}
+                >
+                  <Text
+                    size={14}
+                    style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+                  >
+                    ⌂ Back to Kindle Home
+                  </Text>
+                </NativeButton>
+              </View>
 
-          <View style={{ width: '33.333%', paddingHorizontal: 4 }}>
-            <NativeButton
-              accessibilityRole="button"
-              accessibilityLabel="Fast Restart UI"
-              type={0}
-              active={false}
-              onClicked={() => emitRestartScreen('ui')}
-              style={{
-                width: '100%',
-                borderWidth: 2,
-                borderColor: '#000000',
-                backgroundColor: JEWEL_TONES.royalBlue,
-                paddingVertical: 10,
-                alignItems: 'center'
-              }}
-            >
+              <View style={{ width: '50%', paddingHorizontal: 4 }}>
+                <NativeButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Fast Restart Kindle UI"
+                  type={0}
+                  active={false}
+                  onClicked={() => emitRestartScreen('ui')}
+                  style={{
+                    width: '100%',
+                    borderWidth: 2,
+                    borderColor: '#000000',
+                    backgroundColor: JEWEL_TONES.crimson,
+                    paddingVertical: 10,
+                    paddingHorizontal: 10,
+                    alignItems: 'center'
+                  }}
+                >
+                  <Text
+                    size={14}
+                    style={{
+                      fontWeight: 'bold',
+                      color: '#FFFFFF',
+                      backgroundColor: JEWEL_TONES.crimson,
+                      fontFamily
+                    }}
+                  >
+                    ↻ Apply & Restart UI
+                  </Text>
+                </NativeButton>
+              </View>
+            </View>
+
+            {syncStatus ? (
               <Text
                 size={13}
                 style={{
+                  color: JEWEL_TONES.emerald,
                   fontWeight: 'bold',
-                  color: '#FFFFFF',
-                  backgroundColor: JEWEL_TONES.royalBlue,
+                  marginTop: 8,
                   fontFamily
                 }}
               >
-                ↻ Restart UI
+                {syncStatus}
               </Text>
-            </NativeButton>
+            ) : null}
+          </View>
+        </>
+      ) : null}
+
+      {show('carafe')
+        ? sectionHeader(
+            'Newest 2026 Kindle UI',
+            'Carafe navigation, LaunchPad home cards & library organization',
+            JEWEL_TONES.royalBlue
+          )
+        : null}
+      {show('carafe') ? (
+        <>
+          {/* 1.5 Newest 2026 Kindle UI ("Carafe" · 5.20.3) */}
+          <Carafe2026FeatureCard
+            fontFamily={fontFamily}
+            onTriggerRestart={(mode) => emitRestartScreen(mode)}
+          />
+        </>
+      ) : null}
+
+      {show('ui')
+        ? sectionHeader(
+            'Look & Feel',
+            'Typography, stock Home wallpapers and reading color',
+            JEWEL_TONES.emerald
+          )
+        : null}
+      {show('ui') ? (
+        <>
+          {/* 2. Default Kindle UI Font Engine (Kalam / Bookerly / Stock Ember) */}
+          <View
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              padding: 14,
+              marginBottom: 14
+            }}
+          >
+            <Text
+              variant="title"
+              size={19}
+              style={{ color: '#000000', marginBottom: 4, fontFamily }}
+            >
+              Default Kindle UI Font (Stock Home, Library & Menus)
+            </Text>
+            <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
+              Hooks Pango & React Native text directly inside stock `KPPMainApp` and
+              Status Bar — zero custom launcher required.
+            </Text>
+
+            <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
+              {UI_FONT_OPTIONS.map((opt) => {
+                const active = uiFont === opt.id;
+                const bg = active ? '#000000' : '#FFFFFF';
+                const fg = active ? '#FFFFFF' : '#000000';
+                return (
+                  <View key={opt.id} style={{ width: '33.333%', paddingHorizontal: 4 }}>
+                    <NativeButton
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select font ${opt.label}`}
+                      type={0}
+                      active={false}
+                      onClicked={() => selectUiFont(opt.id)}
+                      style={{
+                        width: '100%',
+                        borderWidth: 2,
+                        borderColor: '#000000',
+                        backgroundColor: bg,
+                        padding: 10,
+                        alignItems: 'flex-start'
+                      }}
+                    >
+                      <Text
+                        size={20}
+                        style={{
+                          fontWeight: 'bold',
+                          color: fg,
+                          backgroundColor: bg,
+                          fontFamily: opt.family,
+                          marginBottom: 2
+                        }}
+                      >
+                        Aa Bb
+                      </Text>
+                      <Text
+                        size={13}
+                        numberOfLines={1}
+                        style={{
+                          fontWeight: 'bold',
+                          color: fg,
+                          backgroundColor: bg,
+                          fontFamily: opt.family
+                        }}
+                      >
+                        {opt.label}
+                      </Text>
+                    </NativeButton>
+                  </View>
+                );
+              })}
+            </View>
           </View>
 
-          <View style={{ width: '33.333%', paddingHorizontal: 4 }}>
+          {/* 3. Custom Wallpaper for Stock Kindle Home Screen */}
+          <View
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              padding: 14,
+              marginBottom: 14
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 4
+              }}
+            >
+              <Text variant="title" size={19} style={{ color: '#000000', fontFamily }}>
+                Stock Kindle Home Screen Background
+              </Text>
+              <NativeButton
+                accessibilityRole="button"
+                accessibilityLabel="Rescan /mnt/us/wallpapers"
+                type={0}
+                active={false}
+                onClicked={scanWallpapers}
+                style={{
+                  borderWidth: 2,
+                  borderColor: '#000000',
+                  backgroundColor: '#FFFFFF',
+                  paddingHorizontal: 8,
+                  paddingVertical: 3
+                }}
+              >
+                <Text
+                  size={12}
+                  style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+                >
+                  ↻ Scan /mnt/us/wallpapers
+                </Text>
+              </NativeButton>
+            </View>
+            <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
+              Layers a custom Kaleido 3 wallpaper behind your real stock Kindle Home
+              feed (books open 100% natively). Drop any `.png`/`.jpg` into
+              `/mnt/us/wallpapers/`.
+            </Text>
+
+            <View
+              style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}
+            >
+              {allWallpapers.map((wp) => {
+                const active = homeBackground === wp.id;
+                const pillBg = active ? '#000000' : wp.accent;
+                return (
+                  <View
+                    key={wp.id}
+                    style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}
+                  >
+                    <NativeButton
+                      accessibilityRole="button"
+                      accessibilityLabel={`Wallpaper ${wp.label}`}
+                      type={0}
+                      active={false}
+                      onClicked={() => setHomeBackground(wp.id)}
+                      style={{
+                        width: '100%',
+                        borderWidth: active ? 3 : 2,
+                        borderColor: '#000000',
+                        backgroundColor: '#FFFFFF',
+                        alignItems: 'stretch'
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: '100%',
+                          height: 64,
+                          backgroundColor: wp.paperFallback,
+                          borderBottomWidth: 2,
+                          borderColor: '#000000',
+                          overflow: 'hidden',
+                          justifyContent: 'center',
+                          alignItems: 'center'
+                        }}
+                      >
+                        {wp.source ? (
+                          <Image
+                            source={wp.source}
+                            resizeMode="cover"
+                            invertInDarkMode={false}
+                            style={{ width: '100%', height: 64 }}
+                          />
+                        ) : (
+                          <Text
+                            size={12}
+                            style={{ fontWeight: 'bold', color: '#333333', fontFamily }}
+                          >
+                            Stock White Surface
+                          </Text>
+                        )}
+                      </View>
+                      <View
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 6,
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center'
+                        }}
+                      >
+                        <Text
+                          size={13}
+                          numberOfLines={1}
+                          style={{
+                            flex: 1,
+                            fontWeight: 'bold',
+                            color: '#000000',
+                            marginRight: 6,
+                            fontFamily
+                          }}
+                        >
+                          {wp.label}
+                        </Text>
+                        <View
+                          style={{
+                            backgroundColor: pillBg,
+                            paddingHorizontal: 6,
+                            paddingVertical: 2
+                          }}
+                        >
+                          <Text
+                            size={10}
+                            style={{
+                              fontWeight: 'bold',
+                              color: '#FFFFFF',
+                              backgroundColor: pillBg,
+                              fontFamily
+                            }}
+                          >
+                            {active ? 'ON' : wp.tag}
+                          </Text>
+                        </View>
+                      </View>
+                    </NativeButton>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </>
+      ) : null}
+
+      {show('restart')
+        ? sectionHeader(
+            'Restart & Power',
+            'Personalized splash screen plus fast UI reload and full reboot',
+            JEWEL_TONES.amber
+          )
+        : null}
+      {show('restart') ? (
+        <>
+          {/* 4. Customized Restart Screen Designer & Power Controls */}
+          <View
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              padding: 14,
+              marginBottom: 14
+            }}
+          >
+            <Text
+              variant="title"
+              size={19}
+              style={{ color: '#000000', marginBottom: 4, fontFamily }}
+            >
+              Customized Restart Screen & Power Controls
+            </Text>
+            <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
+              Customize your Kindle restart splash (or place
+              `/mnt/us/wallpapers/restart.png` for custom `eips` boot art).
+            </Text>
+
+            <View
+              style={{ flexDirection: 'row', marginHorizontal: -4, marginBottom: 10 }}
+            >
+              {RESTART_THEMES.map((rt) => {
+                const active = restartTheme === rt.id;
+                const bg = active ? rt.accent : '#FFFFFF';
+                const fg = active ? '#FFFFFF' : '#000000';
+                return (
+                  <View key={rt.id} style={{ width: '33.333%', paddingHorizontal: 4 }}>
+                    <NativeButton
+                      accessibilityRole="button"
+                      accessibilityLabel={`Restart screen ${rt.label}`}
+                      type={0}
+                      active={false}
+                      onClicked={() => setRestartTheme(rt.id)}
+                      style={{
+                        width: '100%',
+                        borderWidth: 2,
+                        borderColor: '#000000',
+                        backgroundColor: bg,
+                        padding: 8,
+                        alignItems: 'center'
+                      }}
+                    >
+                      <Text
+                        size={12}
+                        numberOfLines={1}
+                        style={{
+                          fontWeight: 'bold',
+                          color: fg,
+                          backgroundColor: bg,
+                          fontFamily
+                        }}
+                      >
+                        {active ? `✓ ${rt.label}` : rt.label}
+                      </Text>
+                    </NativeButton>
+                  </View>
+                );
+              })}
+            </View>
+
             <NativeButton
               accessibilityRole="button"
-              accessibilityLabel="Full Reboot Kindle"
+              accessibilityLabel="Cycle restart screen motto"
               type={0}
               active={false}
-              onClicked={() => emitRestartScreen('device')}
+              onClicked={cycleQuote}
               style={{
                 width: '100%',
                 borderWidth: 2,
                 borderColor: '#000000',
-                backgroundColor: '#000000',
-                paddingVertical: 10,
+                backgroundColor: '#F8F8F8',
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                marginBottom: 10,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
                 alignItems: 'center'
               }}
             >
               <Text
                 size={13}
+                numberOfLines={1}
                 style={{
+                  flex: 1,
                   fontWeight: 'bold',
-                  color: '#FFFFFF',
-                  backgroundColor: '#000000',
+                  color: '#000000',
+                  backgroundColor: '#F8F8F8',
+                  marginRight: 8,
                   fontFamily
                 }}
               >
-                ⏻ Reboot Kindle
+                Splash Quote: {restartQuote}
+              </Text>
+              <Text
+                size={12}
+                style={{
+                  fontWeight: 'bold',
+                  color: JEWEL_TONES.royalBlue,
+                  backgroundColor: '#F8F8F8',
+                  fontFamily
+                }}
+              >
+                Tap to change ›
               </Text>
             </NativeButton>
+
+            <View
+              style={{
+                borderWidth: 2,
+                borderColor: '#000000',
+                backgroundColor: '#F8F8F8',
+                padding: 10,
+                marginBottom: 10
+              }}
+            >
+              <Text
+                size={12}
+                style={{
+                  fontWeight: 'bold',
+                  color: JEWEL_TONES.royalBlue,
+                  backgroundColor: '#F8F8F8',
+                  marginBottom: 6,
+                  fontFamily
+                }}
+              >
+                PERSONALIZE YOUR RESTART SCREEN
+              </Text>
+              <View
+                style={{ flexDirection: 'row', marginHorizontal: -4, marginBottom: 4 }}
+              >
+                <View style={{ width: '50%', paddingHorizontal: 4 }}>
+                  <NativeButton
+                    accessibilityRole="button"
+                    accessibilityLabel="Change the name shown on the restart screen"
+                    onPress={() => setRestartOwnerName(nextOwnerName(restartOwnerName))}
+                    style={{
+                      width: '100%',
+                      borderWidth: 2,
+                      borderColor: '#000000',
+                      backgroundColor: '#FFFFFF',
+                      paddingHorizontal: 8,
+                      paddingVertical: 7
+                    }}
+                  >
+                    <Text size={11} style={{ color: '#555555', fontFamily }}>
+                      Signed by
+                    </Text>
+                    <Text
+                      size={14}
+                      numberOfLines={1}
+                      style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+                    >
+                      {restartOwnerName || 'My Kindle'} ›
+                    </Text>
+                  </NativeButton>
+                </View>
+                <View style={{ width: '50%', paddingHorizontal: 4 }}>
+                  <NativeButton
+                    accessibilityRole="button"
+                    accessibilityLabel="Toggle the time-of-day greeting"
+                    onPress={() => setRestartShowGreeting(!restartShowGreeting)}
+                    style={{
+                      width: '100%',
+                      borderWidth: 2,
+                      borderColor: '#000000',
+                      backgroundColor: restartShowGreeting
+                        ? JEWEL_TONES.emerald
+                        : '#FFFFFF',
+                      paddingHorizontal: 8,
+                      paddingVertical: 7
+                    }}
+                  >
+                    <Text
+                      size={11}
+                      style={{
+                        color: restartShowGreeting ? '#FFFFFF' : '#555555',
+                        backgroundColor: restartShowGreeting
+                          ? JEWEL_TONES.emerald
+                          : '#FFFFFF',
+                        fontFamily
+                      }}
+                    >
+                      Greeting
+                    </Text>
+                    <Text
+                      size={14}
+                      numberOfLines={1}
+                      style={{
+                        fontWeight: 'bold',
+                        color: restartShowGreeting ? '#FFFFFF' : '#000000',
+                        backgroundColor: restartShowGreeting
+                          ? JEWEL_TONES.emerald
+                          : '#FFFFFF',
+                        fontFamily
+                      }}
+                    >
+                      {restartShowGreeting ? '✓ On' : 'Off'}
+                    </Text>
+                  </NativeButton>
+                </View>
+              </View>
+              <Text
+                size={12}
+                style={{ color: '#333333', backgroundColor: '#F8F8F8', fontFamily }}
+              >
+                Splash shows “{resolveGreeting(new Date())},{' '}
+                {restartOwnerName || 'My Kindle'}.”, the live clock &amp; today’s date.
+              </Text>
+            </View>
+
+            <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
+              <View style={{ width: '33.333%', paddingHorizontal: 4 }}>
+                <NativeButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Preview Restart Screen"
+                  type={0}
+                  active={false}
+                  onClicked={() => emitRestartScreen('preview')}
+                  style={{
+                    width: '100%',
+                    borderWidth: 2,
+                    borderColor: '#000000',
+                    backgroundColor: '#FFFFFF',
+                    paddingVertical: 10,
+                    alignItems: 'center'
+                  }}
+                >
+                  <Text
+                    size={13}
+                    style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+                  >
+                    👁 Preview
+                  </Text>
+                </NativeButton>
+              </View>
+
+              <View style={{ width: '33.333%', paddingHorizontal: 4 }}>
+                <NativeButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Fast Restart UI"
+                  type={0}
+                  active={false}
+                  onClicked={() => emitRestartScreen('ui')}
+                  style={{
+                    width: '100%',
+                    borderWidth: 2,
+                    borderColor: '#000000',
+                    backgroundColor: JEWEL_TONES.royalBlue,
+                    paddingVertical: 10,
+                    alignItems: 'center'
+                  }}
+                >
+                  <Text
+                    size={13}
+                    style={{
+                      fontWeight: 'bold',
+                      color: '#FFFFFF',
+                      backgroundColor: JEWEL_TONES.royalBlue,
+                      fontFamily
+                    }}
+                  >
+                    ↻ Restart UI
+                  </Text>
+                </NativeButton>
+              </View>
+
+              <View style={{ width: '33.333%', paddingHorizontal: 4 }}>
+                <NativeButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Full Reboot Kindle"
+                  type={0}
+                  active={false}
+                  onClicked={() => emitRestartScreen('device')}
+                  style={{
+                    width: '100%',
+                    borderWidth: 2,
+                    borderColor: '#000000',
+                    backgroundColor: '#000000',
+                    paddingVertical: 10,
+                    alignItems: 'center'
+                  }}
+                >
+                  <Text
+                    size={13}
+                    style={{
+                      fontWeight: 'bold',
+                      color: '#FFFFFF',
+                      backgroundColor: '#000000',
+                      fontFamily
+                    }}
+                  >
+                    ⏻ Reboot Kindle
+                  </Text>
+                </NativeButton>
+              </View>
+            </View>
           </View>
-        </View>
-      </View>
+        </>
+      ) : null}
 
       {!compact ? (
         <View
@@ -1624,8 +2010,13 @@ export function ColorsoftSettingsPage({
   );
   const [uiFont, setUiFont] = useSetting('uiFont', 'kalam');
   const [ui2026Enabled, setUi2026Enabled] = useSetting('ui2026Enabled', true);
+  const [ui2026ExitFix, setUi2026ExitFix] = useSetting('ui2026ExitFix', true);
   const [homeBackground, setHomeBackground] = useSetting('homeBackground', 'none');
   const [restartTheme, setRestartTheme] = useSetting('restartTheme', 'editorial');
+  const [restartShowGreeting, setRestartShowGreeting] = useSetting(
+    'restartShowGreeting',
+    true
+  );
   const triggerFlashRefresh = useAction('flash-refresh');
   const [flashing, setFlashing] = useState(false);
 
@@ -1657,10 +2048,14 @@ export function ColorsoftSettingsPage({
 
   return (
     <PageContainer testID="settingsapp.kppmods.colorsoft-pro">
+      <GroupHeader
+        title="Colorsoft Power Toolkit"
+        hint="Live stock Kindle Home, Library & menus — no launcher needed"
+      />
       <NavigationRow
         widgetId="colorsoft-pro-open-toolkit"
         title="Open Colorsoft Power Toolkit →"
-        description="Visual picker for Newest 2026 Carafe UI, Default Kindle UI Font (Kalam), Stock Home Wallpapers, and Custom Restart Splash."
+        description="Chaptered picker for the 2026 Carafe UI, Kalam UI font, Home wallpapers, restart splash and Kaleido presets."
         onPress={() =>
           extension.navigate(
             'app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_VIVID_STUDIO'
@@ -1669,6 +2064,10 @@ export function ColorsoftSettingsPage({
       />
       <Separator />
 
+      <GroupHeader
+        title="2026 Carafe UI"
+        hint="Firmware 5.20.3 · reversible with automatic /var/local backup"
+      />
       <ToggleRow
         widgetId="colorsoft-pro-2026-ui"
         title="Newest 2026 Kindle UI (“Carafe” · 5.20.3)"
@@ -1691,7 +2090,11 @@ export function ColorsoftSettingsPage({
               )
               .then(() =>
                 extension.exec(
-                  ['/bin/sh', scriptPath, next ? 'enable-and-reload' : 'disable-and-reload'],
+                  [
+                    '/bin/sh',
+                    scriptPath,
+                    next ? 'enable-and-reload' : 'disable-and-reload'
+                  ],
                   { timeout: 10 }
                 )
               )
@@ -1700,7 +2103,19 @@ export function ColorsoftSettingsPage({
         }}
       />
       <Separator />
+      <ToggleRow
+        widgetId="colorsoft-pro-2026-exit-fix"
+        title="Collection Escape Fix"
+        description="Back button + visible Carafe sidebar inside collections and book collections, so you can always leave them."
+        currentState={ui2026ExitFix}
+        onPress={() => setUi2026ExitFix(!ui2026ExitFix)}
+      />
+      <Separator />
 
+      <GroupHeader
+        title="Typography & Home"
+        hint="Applied instantly to the live stock Kindle UI"
+      />
       <NavigationRow
         widgetId="colorsoft-pro-ui-font"
         title={`Default Kindle UI Font: ${currentFontObj.label}`}
@@ -1710,7 +2125,6 @@ export function ColorsoftSettingsPage({
         }
       />
       <Separator />
-
       <NavigationRow
         widgetId="colorsoft-pro-home-bg"
         title={`Stock Home Wallpaper: ${currentBgObj.label}`}
@@ -1723,6 +2137,10 @@ export function ColorsoftSettingsPage({
       />
       <Separator />
 
+      <GroupHeader
+        title="Restart Screen"
+        hint="Personalized splash greeting, quote and art"
+      />
       <NavigationRow
         widgetId="colorsoft-pro-restart-theme"
         title={`Custom Restart Screen: ${currentRestartObj.label}`}
@@ -1734,7 +2152,19 @@ export function ColorsoftSettingsPage({
         }
       />
       <Separator />
+      <ToggleRow
+        widgetId="colorsoft-pro-restart-greeting"
+        title="Time-of-day Greeting on Splash"
+        description="Shows a personal greeting, the live clock and today’s date while Kindle restarts."
+        currentState={restartShowGreeting}
+        onPress={() => setRestartShowGreeting(!restartShowGreeting)}
+      />
+      <Separator />
 
+      <GroupHeader
+        title="Color & Calibration"
+        hint="Kaleido 3 Vivid presets, reading highlights and ghosting checks"
+      />
       <ToggleRow
         widgetId="colorsoft-pro-vivid-master"
         title="Colorsoft Vivid UI Overrides"

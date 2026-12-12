@@ -497,6 +497,24 @@ To switch back to the classic Kindle UI at any time, toggle **Newest 2026 Kindle
 /bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/enable-2026-ui.sh disable-and-reload
 ```
 
+## What's New in 1.7.1
+
+- **Collection Escape Fix** — collections and book collections get a one-tap
+  **Back** button and keep the Carafe sidebar visible, so you can never get
+  stuck inside a collection again (toggle: Toolkit → *2026 Carafe UI* →
+  *Collection Escape Fix*).
+- **Redesigned top drawer** — the Quick Settings pull-down is now a grouped
+  two-page sheet (Controls / Colorsoft Toolkit) with larger tiles, a live
+  status line, drag handle and Done control.
+- **More personal restart screen** — shows a time-of-day greeting with your
+  name, the live clock and today's date plus a Kaleido 3 footer imprinted on
+  the splash (Toolkit → *Restart & Power* → *Personalize your restart screen*).
+- **Reorganized Toolkit & Settings** — the Toolkit has chapter chips
+  (Live UI / 2026 Carafe / Restart & Power) with Home · Library · Settings
+  always one tap away, and the Colorsoft settings page is grouped into
+  Toolkit · 2026 Carafe UI · Typography & Home · Restart Screen ·
+  Color & Calibration.
+
 ## Verifying the Install
 
 ```sh

@@ -2,15 +2,41 @@
 # Colorsoft Power Toolkit helper:
 #   scan-wallpapers           -> JSON array of user wallpapers in /mnt/us/wallpapers & /mnt/us/colorsoft-wallpapers
 #   install-fonts             -> Copies bundled Kalam-Regular.ttf & Kalam-Bold.ttf to /mnt/us/fonts and runs fc-cache
-#   restart-ui [theme] [font] -> Draws customized Kaleido 3 restart screen via eips & restarts KPP UI cleanly
-#   reboot-device [theme]     -> Draws customized Kaleido 3 reboot screen via eips & reboots Kindle
+#   restart-ui [theme] [owner] [greeting 0|1] -> Draws the personalized Kaleido 3 restart screen via eips & restarts KPP UI
+#   reboot-device [theme] [owner] [greeting 0|1] -> Draws the personalized reboot screen via eips & reboots Kindle
 
 cmd="${1:-scan-wallpapers}"
 theme="${2:-editorial}"
+owner="${3:-My Kindle}"
+greeting="${4:-1}"
 pkg_root="${KPPMOD_PACKAGE_ROOT:-/var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro}"
 
 esc() {
   printf '%s' "$1" | tr '\r\n\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+# Short plain-text string for `eips` (strips quotes/backslashes, caps length).
+eips_safe() {
+  printf '%s' "$1" | tr -d '"\\' | cut -c1-"${2:-32}"
+}
+
+# "Good morning" style greeting line for the on-device splash, matching the
+# in-app splash overlay.
+greeting_line() {
+  [ "$greeting" = "1" ] || return 0
+  hour=$(date +%H 2>/dev/null || echo 12)
+  case "$hour" in
+    0[0-4]*) lead="Still up reading" ;;
+    0[5-9]*|1[01]*) lead="Good morning" ;;
+    1[2-6]*) lead="Good afternoon" ;;
+    1[7-9]*|2[01]*) lead="Good evening" ;;
+    *) lead="Happy late-night reading" ;;
+  esac
+  printf '%s, %s.' "$lead" "$(eips_safe "$owner" 20)"
+}
+
+today_label() {
+  date '+%A, %B %-d' 2>/dev/null || date '+%B %d' 2>/dev/null || echo "Kindle"
 }
 
 draw_restart_banner() {
@@ -32,28 +58,40 @@ draw_restart_banner() {
       fi
     done
 
+    if [ "$greeting" = "1" ]; then
+      hello=$(greeting_line)
+    else
+      hello=""
+    fi
+    today=$(today_label)
+
     case "$style_id" in
       kyoto|cyber)
+        eips 6 6  "  ${hello}                              " >/dev/null 2>&1 || true
+        eips 6 7  "  ${today}                              " >/dev/null 2>&1 || true
         eips 6 8  "========================================" >/dev/null 2>&1 || true
         eips 6 10 "      KINDLE COLORSOFT  //  KYOTO       " >/dev/null 2>&1 || true
         eips 6 12 "========================================" >/dev/null 2>&1 || true
-        eips 6 16 "   ${mode_label}" >/dev/null 2>&1 || true
+        eips 6 16 "   ${mode_label}                        " >/dev/null 2>&1 || true
         eips 6 19 "   Kaleido 3 CFA + Font Engine Syncing  " >/dev/null 2>&1 || true
         eips 6 22 "   [################........]  68%      " >/dev/null 2>&1 || true
         ;;
       minimal)
-        eips 8 12 "Kindle Colorsoft" >/dev/null 2>&1 || true
-        eips 8 15 "${mode_label}" >/dev/null 2>&1 || true
-        eips 8 18 "Please wait a moment..." >/dev/null 2>&1 || true
+        eips 8 10 "${hello}                                " >/dev/null 2>&1 || true
+        eips 8 12 "Kindle Colorsoft                        " >/dev/null 2>&1 || true
+        eips 8 15 "${mode_label}                           " >/dev/null 2>&1 || true
+        eips 8 18 "Please wait a moment...                 " >/dev/null 2>&1 || true
         ;;
       *)
+        eips 5 5  "  ${hello}                              " >/dev/null 2>&1 || true
+        eips 5 6  "  ${today}                              " >/dev/null 2>&1 || true
         eips 5 7  "+--------------------------------------+" >/dev/null 2>&1 || true
-        eips 5 9  "|     COLORSOFT PRO  ·  EDITION 1.5    |" >/dev/null 2>&1 || true
+        eips 5 9  "|     COLORSOFT PRO · EDITION          |" >/dev/null 2>&1 || true
         eips 5 11 "+--------------------------------------+" >/dev/null 2>&1 || true
-        eips 5 15 "  ${mode_label}" >/dev/null 2>&1 || true
+        eips 5 15 "  ${mode_label}                         " >/dev/null 2>&1 || true
         eips 5 18 "  Applying UI Font, Wallpaper & Theme   " >/dev/null 2>&1 || true
         eips 5 21 "  [####################....]  Ready     " >/dev/null 2>&1 || true
-        eips 5 25 "  Firmware 5.20.3 · Storefront-Free UI  " >/dev/null 2>&1 || true
+        eips 5 25 "  Firmware 5.20.3 · Storefront-Free UI " >/dev/null 2>&1 || true
         ;;
     esac
   fi
