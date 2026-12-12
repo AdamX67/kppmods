@@ -92,6 +92,29 @@ happen to you again.
   Toolkit · 2026 Carafe UI · Typography & Home · Restart Screen ·
   Color & Calibration.
 
+## Kindle Stuck on the "Tree" Boot Screen (read this first)
+
+If the device shows the boy-under-the-tree image and never reaches Home, **no
+part of this package can run** — not the Toolkit, not `recover.sh`, not the
+watchdog. Recovery has to come from your computer. The full procedure is in
+**`RECOVERY-STUCK-BOOT.md`** next to this file; the short version:
+
+1. Charge on a **wall charger** for 45-60 minutes, then hold **power 40 s**.
+2. Connect by USB. If the storage appears, create an **empty** file named
+   `DO_FACTORY_RESTORE` in the **top level** (same level as `documents`, no
+   `.txt` extension), eject, and restart. This clears every `/var/local` file
+   this package writes and returns the device to stock 5.20.3.
+3. If your computer never sees it, reinstall the exact model firmware `.bin`
+   from the top level of the storage.
+4. If USB never enumerates at all, it is no longer a software problem: try other
+   cables and computers, then contact Amazon.
+
+1.7.4 changes the design so this cannot happen again: the native hooks
+**disable themselves** after a start that never reaches the UI, and the marker
+that does it is a plain file on the USB-visible partition
+(`/mnt/us/colorsoft-pro/native-disabled`) — delete it over USB, or use
+**Startup Safety → Native Hooks retry**, to try again.
+
 ## If Kindle Shows "Application error" (Crash Recovery)
 
 1.7.2 adds a **boot watchdog** that fixes this automatically: it watches the
