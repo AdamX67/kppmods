@@ -31,6 +31,7 @@ STATE="${STATE_DIR}/watchdog.state"
 LOG="${ROOT}/var/log/kppmods-watchdog.log"
 BOOT_FAILS="${VAR}/colorsoft-pro/boot-fails"
 KILL_SWITCH="${VAR}/colorsoft-pro/native-disabled"
+GRACE="${ROOT}/var/run/colorsoft-pro-watchdog.grace"
 ARMED="${ROOT}/var/run/colorsoft-pro-watchdog.armed"
 PIDFILE="${ROOT}/var/run/colorsoft-pro-watchdog.pid"
 LOCK="${ROOT}/var/run/colorsoft-pro-watchdog.lock"
@@ -73,8 +74,10 @@ json_status() {
   esac
   armed=0
   [ -f "$ARMED" ] && armed=1
-  printf '{"armed":%s,"consecutiveFailures":%s,"threshold":%s,"windowSeconds":%s}\n' \
-    "$armed" "$fails" "$FAILS_BEFORE_ACT" "$SUCCESS_WINDOW"
+  graced=0
+  grace_active >/dev/null 2>&1 && graced=1
+  printf '{"armed":%s,"consecutiveFailures":%s,"threshold":%s,"windowSeconds":%s,"grace":%s}\n' \
+    "$armed" "$fails" "$FAILS_BEFORE_ACT" "$SUCCESS_WINDOW" "$graced"
 }
 
 kpp_pid() {
@@ -135,6 +138,41 @@ simulate_failure() {
   json_status
 }
 
+# A deliberate UI restart (kppmod reload, "Restart UI", firmware update) looks
+# exactly like a crash from the outside: the process disappears and comes back.
+# While this marker exists a disappearing process is expected, so the watchdog
+# must not count it and must never roll back mid-restart.
+grace_begin() {
+  mkdir -p "$(dirname "$GRACE")" 2>/dev/null || true
+  seconds="${1:-${KPP_WATCHDOG_GRACE:-240}}"
+  case "$seconds" in
+    '' | *[!0-9]*) seconds=240 ;;
+  esac
+  printf '%s' "$(( $(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0) + seconds ))" \
+    >"$GRACE" 2>/dev/null || true
+  log "watchdog: grace window ${seconds}s (deliberate restart)"
+  printf '{"graceSeconds":%s}\n' "$seconds"
+}
+
+grace_end() {
+  rm -f "$GRACE" 2>/dev/null || true
+  printf '{"grace":"cleared"}\n'
+}
+
+grace_active() {
+  [ -f "$GRACE" ] || return 1
+  until=$(cat "$GRACE" 2>/dev/null || echo 0)
+  case "$until" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  now=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0)
+  if [ "$now" -lt "$until" ]; then
+    return 0
+  fi
+  rm -f "$GRACE" 2>/dev/null || true
+  return 1
+}
+
 record_failure() {
   mkdir -p "$STATE_DIR" "$(dirname "$BOOT_FAILS")" 2>/dev/null || true
   fails=0
@@ -176,7 +214,11 @@ run_loop() {
       deadline=$(( $(cut -d. -f1 /proc/uptime) + SUCCESS_WINDOW ))
       while [ -f "$ARMED" ]; do
         if [ -z "$(kpp_pid)" ]; then
-          record_failure
+          if grace_active; then
+            log "watchdog: KPP restarting inside grace window, not counted"
+          else
+            record_failure
+          fi
           break
         fi
         if [ "$(cut -d. -f1 /proc/uptime)" -ge "$deadline" ]; then
@@ -255,13 +297,18 @@ case "${1:-status}" in
   disarm) disarm ;;
   run) run_loop ;;
   status) json_status ;;
+  grace)
+    shift
+    grace_begin "${1:-}"
+    ;;
+  ungrace) grace_end ;;
   simulate-failure) simulate_failure ;;
   reset)
     printf '0' >"$STATE" 2>/dev/null || true
     json_status
     ;;
   *)
-    echo "usage: $0 {arm|disarm|run|status|reset|simulate-failure}" >&2
+    echo "usage: $0 {arm|disarm|run|status|reset|simulate-failure|grace [SECONDS]|ungrace}" >&2
     exit 2
     ;;
 esac

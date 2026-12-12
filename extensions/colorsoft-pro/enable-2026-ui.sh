@@ -309,15 +309,43 @@ apply_quickstepd_shim() {
 }
 
 reload_kpp_ui() {
+  # Tell the boot watchdog this restart is deliberate so it never counts the
+  # process swap as a crash and never rolls back with an "application error".
+  if [ -f "$WATCHDOG" ]; then
+    /bin/sh "$WATCHDOG" grace "${KPP_WATCHDOG_GRACE:-240}" >/dev/null 2>&1 || true
+  fi
   kppmod_bin=$(find_kppmod_bin || true)
+  # Run the reload detached, then verify the UI actually came back. The old
+  # versions only fired `kppmod reload` and hoped for the best, so a wedged
+  # runtime left the device with no UI.
   if [ -n "$kppmod_bin" ]; then
     if command -v setsid >/dev/null 2>&1; then
       setsid /bin/sh -c "sleep 1; exec '$kppmod_bin' reload" >/dev/null 2>&1 &
     else
       nohup /bin/sh -c "sleep 1; exec '$kppmod_bin' reload" >/dev/null 2>&1 &
     fi
-  elif [ -x /sbin/initctl ]; then
-    (sleep 1 && /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true) &
+  fi
+  if [ -x /sbin/initctl ]; then
+    (
+      # Give the graceful reload ~35s to produce a KPPMainApp process.
+      i=0
+      while [ "$i" -lt 35 ]; do
+        pidof KPPMainApp >/dev/null 2>&1 && exit 0
+        sleep 1
+        i=$((i + 1))
+      done
+      /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true
+      sleep 3
+      if ! pidof KPPMainApp >/dev/null 2>&1; then
+        # Hard fallback: classic UI, watchdog rollback released, restart again.
+        if [ -f "$WATCHDOG" ]; then
+          /bin/sh "$WATCHDOG" ungrace >/dev/null 2>&1 || true
+        fi
+        disable_2026_ui >/dev/null 2>&1 || true
+        /sbin/initctl restart kppmainapp >/dev/null 2>&1 ||
+          restart framework >/dev/null 2>&1 || true
+      fi
+    ) >/dev/null 2>&1 &
   fi
   printf '{"reloading":true}\n'
 }
@@ -351,6 +379,17 @@ case "${1:-status}" in
   watchdog-reset)
     watchdog_cmd reset
     ;;
+  watchdog-grace)
+    shift
+    if [ -f "$WATCHDOG" ]; then
+      /bin/sh "$WATCHDOG" grace "${1:-240}"
+    else
+      printf '{"grace":0,"reason":"watchdog missing"}\n'
+    fi
+    ;;
+  watchdog-ungrace)
+    watchdog_cmd ungrace
+    ;;
   watchdog-status)
     if [ -f "$WATCHDOG" ]; then
       /bin/sh "$WATCHDOG" status
@@ -377,7 +416,7 @@ case "${1:-status}" in
     reload_kpp_ui
     ;;
   *)
-    echo "usage: $0 {status|enable|disable|write-settings JSON|apply-quickstepd|reload|enable-and-reload|disable-and-reload|arm-watchdog|disarm-watchdog|watchdog-status|watchdog-reset|kill-native|revive-native}" >&2
+    echo "usage: $0 {status|enable|disable|write-settings JSON|apply-quickstepd|reload|enable-and-reload|disable-and-reload|arm-watchdog|disarm-watchdog|watchdog-status|watchdog-reset|watchdog-grace|watchdog-ungrace|kill-native|revive-native}" >&2
     exit 2
     ;;
 esac

@@ -91,6 +91,9 @@ std::atomic<bool> g_carafePatched{false};
 std::atomic<unsigned> g_patchedLibraryGates{0};
 std::atomic<unsigned> g_patchedExtraGates{0};
 
+// This preload is attached to more than one host process (KPPMainApp and, when
+// the status bar package is installed, JunoStatusBarDriver). Only KPPMainApp
+// owns the library/weblab gates, so everything else must stay a no-op.
 bool inKppMainApp() noexcept {
     static int cached = -1;
     if (cached >= 0) {
@@ -140,6 +143,9 @@ bool parseJsonBool(const char *buf, const char *key, bool fallback) noexcept {
 
 void loadSettingsOnce() noexcept {
     if (g_settings.loaded) {
+        return;
+    }
+    if (!inKppMainApp()) {
         return;
     }
     g_settings.loaded = true;
@@ -564,12 +570,11 @@ void runStartupCarafePatch() noexcept {
     if (segs.count == 0) {
         return;
     }
-    // Symbol addresses in `.dynsym` are link-time virtual addresses. Patching
-    // them blindly is only valid for a non-relocated (non-PIE) image; for a
-    // relocated one we would write into unrelated code. Fail closed instead.
-    if (segs.loadBias != 0) {
-        return;
-    }
+    // Symbol addresses in `.dynsym` are link-time virtual addresses, so the
+    // live address is `st_value + load bias`. Computing the bias (instead of
+    // only accepting a non-PIE image) keeps the patcher correct for either
+    // build while never writing to an unvalidated address.
+    const uintptr_t bias = segs.loadBias;
 
     const int fd = open("/proc/self/exe", O_RDONLY);
     if (fd < 0) {
@@ -637,7 +642,7 @@ void runStartupCarafePatch() noexcept {
                         continue;
                     }
                     const char *sname = strtab + sym.st_name;
-                    const uintptr_t addr = sym.st_value & ~uintptr_t{1};
+                    const uintptr_t addr = (sym.st_value & ~uintptr_t{1}) + bias;
                     const bool thumb = (sym.st_value & 1u) != 0;
                     const size_t minBytes = thumb ? 4 : 8;
                     if (!isExecutableRange(segs, addr, minBytes)) {
@@ -670,10 +675,10 @@ void runStartupCarafePatch() noexcept {
                 // Only patch sites whose on-disk prologue matches what is mapped
                 // right now; a mismatch means firmware drift and we back off.
                 const auto fileMatches = [&](uintptr_t addr, size_t len) {
-                    if (addr + len > fileSize) {
+                    if (addr < bias || addr - bias + len > fileSize) {
                         return false;
                     }
-                    return std::memcmp(bytes + addr,
+                    return std::memcmp(bytes + (addr - bias),
                                        reinterpret_cast<const void *>(addr),
                                        len) == 0;
                 };

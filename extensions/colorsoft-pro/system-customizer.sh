@@ -6,6 +6,7 @@
 #   reboot-device [theme] [owner] [greeting 0|1] -> Draws the personalized reboot screen via eips & reboots Kindle
 
 cmd="${1:-scan-wallpapers}"
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 theme="${2:-editorial}"
 owner="${3:-My Kindle}"
 greeting="${4:-1}"
@@ -135,25 +136,60 @@ case "$cmd" in
 
   restart-ui)
     mkdir -p /mnt/us/fonts 2>/dev/null || true
+    # Declare a deliberate restart so the crash watchdog does not mistake the
+    # process swap for a failure and roll itself back mid-restart.
+    if [ -f "${HERE}/watchdog.sh" ]; then
+      /bin/sh "${HERE}/watchdog.sh" grace 240 >/dev/null 2>&1 || true
+    fi
     if [ -d "$pkg_root/assets/fonts" ]; then
       cp -f "$pkg_root/assets/fonts/"*.ttf /mnt/us/fonts/ 2>/dev/null || true
     fi
     (
       sleep 1
       draw_restart_banner "Restarting Kindle UI (Fast Reload)..." "$theme"
+      reload_ok=0
       if [ -x /var/local/kppmods/current/bin/kppmod ]; then
-        /var/local/kppmods/current/bin/kppmod reload >/dev/null 2>&1 || /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true
+        /var/local/kppmods/current/bin/kppmod reload >/dev/null 2>&1 && reload_ok=1
       elif [ -x /var/run/eink-sdk/usr/bin/kppmods-start ]; then
-        /bin/sh /mnt/us/.eink-sdk/control/run /var/run/eink-sdk/usr/bin/kppmods-start >/dev/null 2>&1 || /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true
-      else
+        /bin/sh /mnt/us/.eink-sdk/control/run /var/run/eink-sdk/usr/bin/kppmods-start >/dev/null 2>&1 && reload_ok=1
+      fi
+      # `kppmod reload` only swaps the runtime; it does not guarantee that a
+      # fresh KPPMainApp appears, so fall through to Upstart when it did not.
+      if [ "$reload_ok" -ne 1 ]; then
+        /sbin/initctl restart kppmainapp >/dev/null 2>&1 && reload_ok=1
+      fi
+
+      # The stock UI must always come back: wait for KPPMainApp, and if the
+      # graceful reload never produced a process, fall back to the plain Upstart
+      # restart and finally to a framework restart so the splash is never left
+      # covering a dead UI.
+      waited=0
+      while [ "$waited" -lt 25 ]; do
+        pidof KPPMainApp >/dev/null 2>&1 && break
+        sleep 1
+        waited=$((waited + 1))
+      done
+      if ! pidof KPPMainApp >/dev/null 2>&1; then
+        /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true
+        sleep 3
+      fi
+      if ! pidof KPPMainApp >/dev/null 2>&1; then
+        # Last resort: release the watchdog rollback and restore the stock UI.
+        [ -f "${HERE}/enable-2026-ui.sh" ] &&
+          /bin/sh "${HERE}/enable-2026-ui.sh" disable >/dev/null 2>&1 || true
         /sbin/initctl restart kppmainapp >/dev/null 2>&1 || restart framework >/dev/null 2>&1 || true
       fi
+      # Clear any leftover splash so the user never sees a frozen restart screen.
+      eips -c >/dev/null 2>&1 || true
     ) >/dev/null 2>&1 &
     printf '{"restarting":"ui"}\n'
     exit 0
     ;;
 
   reboot-device)
+    if [ -f "${HERE}/watchdog.sh" ]; then
+      /bin/sh "${HERE}/watchdog.sh" grace 240 >/dev/null 2>&1 || true
+    fi
     (
       sleep 1
       draw_restart_banner "Rebooting Kindle Colorsoft..." "$theme"

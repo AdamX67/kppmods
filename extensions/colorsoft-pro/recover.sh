@@ -9,6 +9,7 @@
 #   sh /mnt/us/kppmods-recover.sh            full recovery, classic UI back
 #   sh /mnt/us/kppmods-recover.sh soft       only disable the 2026 native hooks
 #   sh /mnt/us/kppmods-recover.sh report     print diagnostics only, change nothing
+#   sh /mnt/us/kppmods-recover.sh restart    diagnose + force the UI back up
 
 set -u
 
@@ -109,7 +110,56 @@ full_recover() {
   say "Classic Kindle UI restored. Re-enable 2026 UI from Colorsoft Toolkit when ready."
 }
 
+# A "failed restart" is usually one of three things: the runtime lock is stale,
+# KPPMainApp is missing after the reload, or Upstart holds a half-stopped job.
+restart_repair() {
+  say "== Restart diagnostics =="
+  state=$(/sbin/initctl status kppmainapp 2>/dev/null || echo "initctl unavailable")
+  say "kppmainapp: $state"
+  say "KPPMainApp pid: $(pidof KPPMainApp 2>/dev/null || echo none)"
+  say "runtime lock:   $([ -e /var/run/kppmods.lock ] && echo present || echo clear)"
+
+  # 1. Release a watchdog grace window and a stale run lock.
+  if [ -f "$EXT/watchdog.sh" ]; then
+    /bin/sh "$EXT/watchdog.sh" ungrace >/dev/null 2>&1 || true
+  fi
+  rm -f /var/run/kppmods.lock 2>/dev/null || true
+
+  # 2. If the job is wedged, force a clean stop then start.
+  if /sbin/initctl status kppmainapp 2>/dev/null | grep -q "start/running"; then
+    if ! pidof KPPMainApp >/dev/null 2>&1; then
+      say "Job reports running but no process exists — restarting."
+      /sbin/initctl stop kppmainapp >/dev/null 2>&1 || true
+      sleep 2
+    fi
+  fi
+  /sbin/initctl start kppmainapp >/dev/null 2>&1 || \
+    /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true
+
+  # 3. Wait for the UI, then fall back to the stock UI if it never appears.
+  i=0
+  while [ "$i" -lt 20 ]; do
+    pidof KPPMainApp >/dev/null 2>&1 && break
+    sleep 1
+    i=$((i + 1))
+  done
+  if pidof KPPMainApp >/dev/null 2>&1; then
+    say "Kindle UI is back up (pid $(pidof KPPMainApp))."
+  else
+    say "UI still down — restoring the classic UI and restarting the framework."
+    sh_compat disable >/dev/null 2>&1 || true
+    /sbin/initctl restart kppmainapp >/dev/null 2>&1 || \
+      restart framework >/dev/null 2>&1 || true
+    sleep 5
+    say "KPPMainApp pid: $(pidof KPPMainApp 2>/dev/null || echo still-none)"
+  fi
+}
+
 case "$MODE" in
+  restart)
+    report
+    restart_repair
+    ;;
   report)
     report
     ;;

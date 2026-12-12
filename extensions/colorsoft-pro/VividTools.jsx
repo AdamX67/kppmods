@@ -1091,13 +1091,26 @@ export function CustomRestartSplashOverlay() {
             ],
             { timeout: 10 }
           )
-          .catch(() => {});
+          .catch(() => {
+            // The restart command itself failed, so nothing is coming back on
+            // its own. Drop the splash instead of trapping the user behind it.
+            setActiveMode(null);
+          });
       } else {
         setTimeout(() => setActiveMode(null), 2400);
       }
     },
     [extension, restartTheme, ownerName, showGreeting]
   );
+
+  // Escape hatch: if the UI never comes back the splash would otherwise cover
+  // a dead screen forever. Hide it after a generous window so the device stays
+  // usable (the Toolkit's "Repair restart" action can then recover it).
+  useEffect(() => {
+    if (activeMode !== 'ui' && activeMode !== 'device') return undefined;
+    const timer = setTimeout(() => setActiveMode(null), 90000);
+    return () => clearTimeout(timer);
+  }, [activeMode]);
 
   useEvent('colorsoft:trigger-restart-screen', (payload) => {
     const requestedMode = payload && payload.mode ? payload.mode : 'ui';
@@ -1410,6 +1423,34 @@ export function PowerPersonalizationToolkit({ compact = false, section = 'all' }
 
   function emitRestartScreen(mode) {
     extension.events.emit('colorsoft:trigger-restart-screen', { mode });
+  }
+
+  // "It fails to restart" escape hatch: diagnose the runtime/Upstart job and
+  // force the Kindle UI back up without asking the user to reboot by hand.
+  function repairRestart() {
+    if (typeof extension.exec !== 'function') {
+      setSyncStatus('Repair restart needs the device runtime (preview only).');
+      return;
+    }
+    setSyncStatus('Checking the Kindle UI job…');
+    extension
+      .exec(['/bin/sh', `${extension.root}/recover.sh`, 'restart'], {
+        timeout: 60
+      })
+      .then((res) => {
+        const out = (res && res.stdout ? res.stdout : '').trim();
+        const lastLine = out ? out.split('\n').filter(Boolean).pop() : '';
+        setSyncStatus(
+          lastLine
+            ? `Repair restart: ${lastLine}`
+            : 'Repair restart finished — the Kindle UI should be back.'
+        );
+      })
+      .catch(() => {
+        setSyncStatus(
+          'Repair restart could not run. Run recover.sh restart from a shell, or hold power for 40s.'
+        );
+      });
   }
 
   const allWallpapers = [
@@ -2165,6 +2206,48 @@ export function PowerPersonalizationToolkit({ compact = false, section = 'all' }
                 </NativeButton>
               </View>
             </View>
+
+            <NativeButton
+              accessibilityRole="button"
+              accessibilityLabel="Repair Failed Restart"
+              type={0}
+              active={false}
+              onClicked={repairRestart}
+              style={{
+                width: '100%',
+                borderWidth: 2,
+                borderColor: '#000000',
+                backgroundColor: JEWEL_TONES.amber,
+                paddingVertical: 10,
+                marginTop: 8,
+                alignItems: 'center'
+              }}
+            >
+              <Text
+                size={13}
+                style={{
+                  fontWeight: 'bold',
+                  color: '#000000',
+                  fontFamily
+                }}
+              >
+                ⚒ Kindle UI didn't come back? Repair Restart
+              </Text>
+            </NativeButton>
+
+            {syncStatus ? (
+              <Text
+                size={12}
+                style={{
+                  color: '#333333',
+                  marginTop: 6,
+                  textAlign: 'center',
+                  fontFamily
+                }}
+              >
+                {syncStatus}
+              </Text>
+            ) : null}
           </View>
         </>
       ) : null}

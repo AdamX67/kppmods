@@ -497,6 +497,29 @@ To switch back to the classic Kindle UI at any time, toggle **Newest 2026 Kindle
 /bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/enable-2026-ui.sh disable-and-reload
 ```
 
+## What's New in 1.7.3 — Restarts That Actually Restart
+
+- **Deliberate restarts are no longer treated as crashes.** Tapping
+  *Restart UI* / *Reboot Kindle* now opens a watchdog grace window, so the
+  rollback can never fire in the middle of a restart and leave you staring at
+  a half-drawn UI.
+- **The splash can no longer trap you.** If the Kindle UI does not come back
+  within a few seconds, the restart walks a fallback ladder
+  (`kppmod reload` → `initctl restart kppmainapp` → stock UI + framework
+  restart) and clears a stuck splash with `eips -c`. The restart overlay also
+  self-dismisses after 90 seconds instead of covering a dead screen.
+- **New `Repair Restart` button** (Toolkit → *Restart & Power*) runs
+  `recover.sh restart`: it releases a stale runtime lock, un-wedges the Upstart
+  job, brings `KPPMainApp` back and falls back to the classic UI if it cannot.
+  From SSH: `recover.sh restart`.
+- **Native hooks only touch `KPPMainApp`.** The Carafe preload is also loaded
+  into `JunoStatusBarDriver`; it now verifies its target process before reading
+  settings or patching, and applies the ELF load bias when it resolves symbols
+  instead of refusing to run.
+- **No more infinite waits.** `runCommand` / `captureCommand` in the runtime
+  now have hard timeouts with process-group `SIGKILL`, so a wedged daemon can
+  no longer hang a reload.
+
 ## What's New in 1.7.1
 
 - **Collection Escape Fix** — collections and book collections get a one-tap
@@ -534,6 +557,9 @@ If you are still on an older build, run this once over SSH:
 
 # Just print diagnostics (flags, kill switch, watchdog state, loaded preloads)
 /bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/recover.sh report
+
+# UI never came back after a restart? Diagnose and force it up
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/recover.sh restart
 ```
 
 Then in **Colorsoft Toolkit → Startup Safety** press **Reset Counter** and
