@@ -215,7 +215,8 @@ const mime = {
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
   '.html': 'text/html',
-  '.woff2': 'font/woff2'
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf'
 };
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost');

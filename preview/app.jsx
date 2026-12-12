@@ -12,6 +12,7 @@ import { configureViewport, clickChrome } from './native.jsx';
 import {
   initialize,
   entries,
+  getExtension,
   useRegistry,
   useEvents,
   subscribe,
@@ -50,15 +51,110 @@ const books = [
     pattern: 'dark'
   }
 ];
-function Library() {
+function Library({ isHome }) {
+  let bgUrl = null;
+  let carafeMode = false;
+  let showLaunchpad = true;
+  let showGenres = true;
+  try {
+    const ext = getExtension('colorsoft-pro');
+    const bgId = ext.settings.get('homeBackground', 'none');
+    carafeMode = Boolean(ext.settings.get('ui2026Enabled', true));
+    showLaunchpad = Boolean(ext.settings.get('ui2026HomeLaunchpad', true));
+    showGenres = Boolean(ext.settings.get('ui2026Genres', true));
+    if (isHome && bgId && bgId !== 'none') {
+      bgUrl = `/assets/colorsoft-pro/assets/bg-${bgId}.svg`;
+    }
+  } catch {
+    // Ignore when colorsoft-pro is not loaded
+  }
   return (
-    <div className="library">
-      <h2>Your library</h2>
-      <p>Sample catalogue for local development</p>
+    <div
+      className="library"
+      style={
+        bgUrl
+          ? {
+              backgroundImage: `url(${bgUrl})`,
+              backgroundSize: 'cover',
+              minHeight: '100%'
+            }
+          : undefined
+      }
+    >
+      <h2>
+        {isHome
+          ? carafeMode
+            ? 'Home · 2026 Carafe UI'
+            : 'From Your Library (Classic Kindle Home)'
+          : carafeMode
+            ? 'Library · 2026 Rearchitecture'
+            : 'Your library'}
+      </h2>
+      {carafeMode && isHome && showLaunchpad && (
+        <div
+          style={{
+            border: '2px solid #000',
+            background: '#fff',
+            padding: '10px 12px',
+            marginBottom: 14,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}
+        >
+          <div>
+            <strong style={{ display: 'block', fontSize: 13 }}>
+              Jump Back In · 2026 LaunchPad
+            </strong>
+            <small style={{ color: '#333' }}>
+              The Time Machine · 64% read · Swipe up from bottom for Task Switcher
+            </small>
+          </div>
+          <span
+            style={{
+              background: '#007A33',
+              color: '#fff',
+              fontSize: 11,
+              fontWeight: 700,
+              padding: '2px 7px',
+              border: '1.5px solid #000'
+            }}
+          >
+            CARAFE 5.20.3
+          </span>
+        </div>
+      )}
+      {carafeMode && !isHome && showGenres && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+          {['All Items', 'Sci-Fi', 'Classics', 'Mystery', 'Tags +'].map((chip, i) => (
+            <span
+              key={chip}
+              style={{
+                border: '1.5px solid #000',
+                padding: '2px 9px',
+                fontSize: 12,
+                fontWeight: 700,
+                background: i === 0 ? '#000' : '#fff',
+                color: i === 0 ? '#fff' : '#000'
+              }}
+            >
+              {chip}
+            </span>
+          ))}
+        </div>
+      )}
+      <p>
+        {isHome
+          ? carafeMode
+            ? '2026 Carafe Navigation Sidebar + Swipe-Up Task Switcher active'
+            : 'Default Kindle Home UI — rendered in your active UI font & wallpaper'
+          : 'Sample catalogue for local development'}
+      </p>
       <div className="books">
         {books.map((book) => (
           <button
             key={book.title}
+            style={{ background: '#ffffff' }}
             onClick={() => navigate('app://reader/' + encodeURIComponent(book.title))}
           >
             <div className={'book-cover ' + book.pattern}>
@@ -125,60 +221,167 @@ function RegisteredSlider({ item }) {
     </label>
   );
 }
+function QuickTile({ icon, label, meta, active, onPress }) {
+  return (
+    <button
+      className={'quick-tile' + (active ? ' active' : '')}
+      onClick={onPress}
+      aria-pressed={active}
+    >
+      <span className="quick-tile-icon">{icon}</span>
+      <span className="quick-tile-label">{label}</span>
+      {meta ? <span className="quick-tile-meta">{meta}</span> : null}
+    </button>
+  );
+}
 function QuickSettings({ close }) {
   const buttons = useRegistry('quickSettings'),
     sliders = useRegistry('sliders');
   const [light, setLight] = useState(14),
-    [wifi, setWifi] = useState(true);
+    [wifi, setWifi] = useState(true),
+    [mode, setMode] = useState('drawer');
+  const carafeOn = (() => {
+    try {
+      return Boolean(getExtension('colorsoft-pro').settings.get('ui2026Enabled', true));
+    } catch {
+      return false;
+    }
+  })();
+  const systemButtons = buttons.filter(
+    (item) => item.order === undefined || item.order < 1
+  );
+  const toolkitButtons = buttons.filter(
+    (item) => item.order !== undefined && item.order >= 1
+  );
   return (
     <div className="quick-panel">
+      <div className="quick-drawer-grip" aria-hidden="true" onClick={close}>
+        <span />
+      </div>
       <div className="quick-title">
-        <h2>Quick settings</h2>
-        <button onClick={close} aria-label="Close quick settings">
+        <div>
+          <h2>Quick settings</h2>
+          <p className="quick-subtitle">
+            {carafeOn ? '2026 Carafe UI · ' : 'Classic Kindle · '}
+            Firmware 5.20.3 · swipe anywhere from the top
+          </p>
+        </div>
+        <button
+          className="quick-close"
+          onClick={close}
+          aria-label="Close quick settings"
+        >
           ×
         </button>
       </div>
-      <div className="quick-buttons">
-        <button onClick={() => setWifi(!wifi)}>
-          <span className="quick-symbol">⌁</span>Wi-Fi {wifi ? 'on' : 'off'}
+      <div
+        className="quick-segment"
+        role="tablist"
+        aria-label="Quick settings category"
+      >
+        <button
+          role="tab"
+          aria-selected={mode === 'drawer'}
+          className={mode === 'drawer' ? 'selected' : ''}
+          onClick={() => setMode('drawer')}
+        >
+          Controls
         </button>
-        <button onClick={() => navigate('KPP_SETTINGS')}>
-          <span className="quick-symbol">⚙</span>All settings
+        <button
+          role="tab"
+          aria-selected={mode === 'toolkit'}
+          className={mode === 'toolkit' ? 'selected' : ''}
+          onClick={() => setMode('toolkit')}
+        >
+          Colorsoft Toolkit
         </button>
-        {buttons.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => {
-              runItem(item);
-              if (item.close !== false) close();
-            }}
-          >
-            {item.icon && <img src={resolveIcon(item.icon)} alt="" />}
-            {item.title}
-          </button>
-        ))}
       </div>
-      <label className="quick-slider">
-        <span>
-          Brightness{' '}
-          <span className="current-value" aria-hidden="true">
-            {light}
-          </span>
-        </span>
-        <input
-          type="range"
-          min="0"
-          max="24"
-          value={light}
-          onChange={(e) => setLight(Number(e.target.value))}
-        />
-      </label>
-      {sliders.map((item) => (
-        <RegisteredSlider key={item.id} item={item} />
-      ))}
-      {!sliders.length && (
-        <p className="quiet">Package sliders appear here when registered.</p>
+      {mode === 'drawer' ? (
+        <>
+          <div className="quick-buttons">
+            <QuickTile
+              icon="⌁"
+              label="Wi-Fi"
+              meta={wifi ? 'On' : 'Off'}
+              active={wifi}
+              onPress={() => setWifi(!wifi)}
+            />
+            <QuickTile icon="☀" label="Brightness" meta={String(light)} />
+            <QuickTile icon="✈" label="Airplane" meta="Off" />
+            <QuickTile icon="≋" label="Flash Refresh" meta="Clear ghosting" />
+            <QuickTile
+              icon="⚙"
+              label="All settings"
+              meta="Kindle settings"
+              onPress={() => navigate('KPP_SETTINGS')}
+            />
+          </div>
+          {systemButtons.length ? (
+            <div className="quick-buttons">
+              {systemButtons.map((item) => (
+                <QuickTile
+                  key={item.id}
+                  icon={<img src={resolveIcon(item.icon)} alt="" />}
+                  label={item.title}
+                  onPress={() => {
+                    runItem(item);
+                    if (item.close !== false) close();
+                  }}
+                />
+              ))}
+            </div>
+          ) : null}
+          <div className="quick-sliders">
+            <label className="quick-slider">
+              <span>
+                Brightness
+                <span className="current-value" aria-hidden="true">
+                  {light}
+                </span>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="24"
+                value={light}
+                onChange={(e) => setLight(Number(e.target.value))}
+              />
+            </label>
+          </div>
+        </>
+      ) : (
+        <>
+          {toolkitButtons.length ? (
+            <div className="quick-buttons">
+              {toolkitButtons.map((item) => (
+                <QuickTile
+                  key={item.id}
+                  icon={<img src={resolveIcon(item.iconOn || item.icon)} alt="" />}
+                  label={item.title}
+                  meta="Colorsoft Pro"
+                  onPress={() => {
+                    runItem(item);
+                    if (item.close !== false) close();
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="quiet">
+              Install Colorsoft Pro to add font, wallpaper and restart tiles here.
+            </p>
+          )}
+          {sliders.map((item) => (
+            <RegisteredSlider key={item.id} item={item} />
+          ))}
+          {!sliders.length ? (
+            <p className="quiet">Package sliders appear here when registered.</p>
+          ) : null}
+        </>
       )}
+      <button className="quick-footer-link" onClick={close}>
+        Done
+      </button>
     </div>
   );
 }
@@ -300,9 +503,33 @@ function Workbench() {
   useEffect(() => {
     configureViewport({ width: size.width, height: size.height - 94 });
   }, [size]);
+  const [, setSettingsRev] = useState(0);
   useEffect(() => {
-    sessionStorage.setItem('kppmods:preview:route', route);
-  }, [route]);
+    try {
+      return getExtension('colorsoft-pro').settings.subscribe(() =>
+        setSettingsRev((r) => r + 1)
+      );
+    } catch {
+      return undefined;
+    }
+  }, []);
+  const previewCarafe = (() => {
+    try {
+      return Boolean(getExtension('colorsoft-pro').settings.get('ui2026Enabled', true));
+    } catch {
+      return false;
+    }
+  })();
+  const previewUiFont = (() => {
+    try {
+      const f = getExtension('colorsoft-pro').settings.get('uiFont', 'kalam');
+      if (f === 'kalam') return "'Kalam', cursive, sans-serif";
+      if (f === 'bookerly') return "Georgia, 'Bookerly', serif";
+    } catch {
+      // Ignore
+    }
+    return undefined;
+  })();
   const changeProfile = (value) => {
     localStorage.setItem('kppmods:preview:profile', value);
     setProfile(value);
@@ -340,7 +567,8 @@ function Workbench() {
     if (custom) return <custom.component />;
     if (route === 'library' && libraryReplacement)
       return <libraryReplacement.component />;
-    if (route === 'home' || route === 'library') return <Library />;
+    if (route === 'home' || route === 'library')
+      return <Library isHome={route === 'home'} />;
     if (route === 'settings')
       return (
         <div className="library">
@@ -513,7 +741,11 @@ function Workbench() {
             >
               <div
                 className="screen"
-                style={{ width: size.width, height: size.height }}
+                style={{
+                  width: size.width,
+                  height: size.height,
+                  fontFamily: previewUiFont
+                }}
               >
                 <div className="status-bar">
                   <span>9:41</span>
@@ -547,55 +779,140 @@ function Workbench() {
                     ))}
                   </div>
                 )}
-                <div className="screen-content">
-                  <KindleProvider
-                    firmware={firmware}
-                    applicationId="com.lab126.KPPMainApp"
-                    fontScale={1}
+                <div
+                  className="screen-content"
+                  style={
+                    previewCarafe
+                      ? { display: 'flex', flexDirection: 'row' }
+                      : undefined
+                  }
+                >
+                  {previewCarafe && (
+                    <nav
+                      aria-label="2026 Carafe Sidebar"
+                      style={{
+                        width: 54,
+                        borderRight: '2px solid #000',
+                        background: '#fff',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        paddingTop: 10,
+                        gap: 10,
+                        flexShrink: 0
+                      }}
+                    >
+                      {[
+                        { id: 'home', icon: '⌂', label: 'Home' },
+                        { id: 'library', icon: '▤', label: 'Lib' },
+                        { id: 'colorsoft-pro:vivid-studio', icon: '✦', label: 'Pro' },
+                        { id: 'settings', icon: '⚙', label: 'Cfg' }
+                      ].map((nav) => {
+                        const sel = route === nav.id;
+                        return (
+                          <button
+                            key={nav.id}
+                            onClick={() => setRoute(nav.id)}
+                            title={nav.label}
+                            style={{
+                              width: 40,
+                              height: 44,
+                              border: '2px solid #000',
+                              background: sel ? '#000' : '#fff',
+                              color: sel ? '#fff' : '#000',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              padding: 0,
+                              fontSize: 14,
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <span>{nav.icon}</span>
+                            <span style={{ fontSize: 9 }}>{nav.label}</span>
+                          </button>
+                        );
+                      })}
+                    </nav>
+                  )}
+                  <div
+                    style={{ flex: 1, minWidth: 0, height: '100%', overflow: 'auto' }}
                   >
-                    <ErrorBoundary
-                      key={route + firmware}
-                      owner={
-                        custom?.owner ||
-                        (route === 'library' && libraryReplacement?.owner) ||
-                        route
-                      }
+                    <KindleProvider
+                      firmware={firmware}
+                      applicationId="com.lab126.KPPMainApp"
+                      fontScale={1}
                     >
-                      {content()}
-                    </ErrorBoundary>
-                  </KindleProvider>
+                      <ErrorBoundary
+                        key={route + firmware}
+                        owner={
+                          custom?.owner ||
+                          (route === 'library' && libraryReplacement?.owner) ||
+                          route
+                        }
+                      >
+                        {content()}
+                      </ErrorBoundary>
+                    </KindleProvider>
+                  </div>
                 </div>
-                <footer className="kindle-tabs">
-                  {!tabs.some(
-                    (item) => item.hide && item.stockId === 'chrome.home.button'
-                  ) && (
-                    <button
-                      className={route === 'home' ? 'selected' : ''}
-                      onClick={() => setRoute('home')}
-                    >
-                      Home
-                    </button>
-                  )}
-                  {!tabs.some(
-                    (item) => item.hide && item.stockId === 'chrome.library.button'
-                  ) && (
-                    <button
-                      className={route === 'library' ? 'selected' : ''}
-                      onClick={() => setRoute('library')}
-                    >
-                      {libraryReplacement?.title || 'Library'}
-                    </button>
-                  )}
-                  {visibleTabs.map((item) => (
-                    <button
-                      key={item.id}
-                      className={route === item.id ? 'selected' : ''}
-                      onClick={() => setRoute(item.id)}
-                    >
-                      {item.title}
-                    </button>
-                  ))}
-                </footer>
+                {previewCarafe ? (
+                  <footer
+                    className="kindle-tabs"
+                    style={{
+                      height: 26,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      borderTop: '1.5px solid #000',
+                      background: '#fff'
+                    }}
+                  >
+                    <span
+                      title="2026 Carafe Swipe-Up Gesture Pill"
+                      style={{
+                        width: 112,
+                        height: 5,
+                        borderRadius: 4,
+                        background: '#000',
+                        display: 'inline-block'
+                      }}
+                    />
+                  </footer>
+                ) : (
+                  <footer className="kindle-tabs">
+                    {!tabs.some(
+                      (item) => item.hide && item.stockId === 'chrome.home.button'
+                    ) && (
+                      <button
+                        className={route === 'home' ? 'selected' : ''}
+                        onClick={() => setRoute('home')}
+                      >
+                        Home
+                      </button>
+                    )}
+                    {!tabs.some(
+                      (item) => item.hide && item.stockId === 'chrome.library.button'
+                    ) && (
+                      <button
+                        className={route === 'library' ? 'selected' : ''}
+                        onClick={() => setRoute('library')}
+                      >
+                        {libraryReplacement?.title || 'Library'}
+                      </button>
+                    )}
+                    {visibleTabs.map((item) => (
+                      <button
+                        key={item.id}
+                        className={route === item.id ? 'selected' : ''}
+                        onClick={() => setRoute(item.id)}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </footer>
+                )}
                 {panel && (
                   <>
                     <button
