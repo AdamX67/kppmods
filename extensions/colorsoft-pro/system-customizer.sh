@@ -174,10 +174,15 @@ case "$cmd" in
         sleep 3
       fi
       if ! pidof KPPMainApp >/dev/null 2>&1; then
-        # Last resort: release the watchdog rollback and restore the stock UI.
+        # Last resort: restore the stock UI, then reboot the device cleanly.
+        # `restart framework` is deliberately never used: a half-started cvm
+        # leaves the Kindle on the tree logo with no way to reach the UI.
         [ -f "${HERE}/enable-2026-ui.sh" ] &&
           /bin/sh "${HERE}/enable-2026-ui.sh" disable >/dev/null 2>&1 || true
-        /sbin/initctl restart kppmainapp >/dev/null 2>&1 || restart framework >/dev/null 2>&1 || true
+        sync
+        eips -c >/dev/null 2>&1 || true
+        /sbin/reboot >/dev/null 2>&1 || reboot >/dev/null 2>&1 || true
+        exit 0
       fi
       # Clear any leftover splash so the user never sees a frozen restart screen.
       eips -c >/dev/null 2>&1 || true

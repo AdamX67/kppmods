@@ -497,6 +497,30 @@ To switch back to the classic Kindle UI at any time, toggle **Newest 2026 Kindle
 /bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/enable-2026-ui.sh disable-and-reload
 ```
 
+## What's New in 1.7.4 — Safe Mode (no more permanent stuck boot)
+
+**If your Kindle is currently stuck on the tree logo, this build cannot install
+itself — read `RECOVERY-STUCK-BOOT.md` first.** 1.7.4 exists so it can never
+happen to you again.
+
+- **`restart framework` is gone from every code path.** Stopping and starting
+  the Java framework mid-boot can leave `cvm` half-initialized, which presents
+  as a permanent tree screen with no way back in. All "the UI will not come
+  back" paths now restore the classic UI, `sync`, and issue a real reboot.
+- **The native hooks disable themselves after one failed start.** The 2026
+  Carafe preload runs inside `KPPMainApp` before the UI is drawn, so it is the
+  only code that can rescue a device that never reaches the Home screen. It now
+  keeps a boot marker on `/mnt/us` (survives power cycles) and, if the previous
+  start never reached JS activation, skips the in-memory patches and writes
+  `/mnt/us/colorsoft-pro/native-disabled` — the device boots the stock UI by
+  itself, with the 2026 flags still honoured.
+- **One file to undo it, reachable over USB.** `/mnt/us/colorsoft-pro/native-disabled`
+  is on the partition your computer mounts. Delete it, or use **Startup Safety →
+  Native Hooks retry** in the Toolkit, and the native path is retried on the
+  next restart.
+- **A deliberate restart is never mistaken for a failed boot** — the watchdog's
+  grace marker suppresses the safe-mode trigger.
+
 ## What's New in 1.7.3 — Restarts That Actually Restart
 
 - **Deliberate restarts are no longer treated as crashes.** Tapping

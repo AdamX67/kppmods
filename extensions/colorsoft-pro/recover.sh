@@ -146,12 +146,14 @@ restart_repair() {
   if pidof KPPMainApp >/dev/null 2>&1; then
     say "Kindle UI is back up (pid $(pidof KPPMainApp))."
   else
-    say "UI still down — restoring the classic UI and restarting the framework."
+    say "UI still down — restoring the classic UI, then rebooting cleanly."
     sh_compat disable >/dev/null 2>&1 || true
-    /sbin/initctl restart kppmainapp >/dev/null 2>&1 || \
-      restart framework >/dev/null 2>&1 || true
-    sleep 5
-    say "KPPMainApp pid: $(pidof KPPMainApp 2>/dev/null || echo still-none)"
+    sync
+    eips -c >/dev/null 2>&1 || true
+    # A framework restart is the one action that can leave cvm half-started and
+    # strand the device on the tree logo. A full reboot always recovers.
+    /sbin/reboot >/dev/null 2>&1 || reboot >/dev/null 2>&1 || true
+    say "Rebooting. The Kindle UI will return on its own."
   fi
 }
 

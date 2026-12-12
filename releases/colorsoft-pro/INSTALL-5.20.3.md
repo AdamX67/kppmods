@@ -1,22 +1,22 @@
-# Colorsoft Pro (1.7.3) — Kindle Colorsoft Firmware 5.20.3 (`kindlehf`)
+# Colorsoft Pro (1.7.4) — Kindle Colorsoft Firmware 5.20.3 (`kindlehf`)
 
 ## Included Artifacts
 
-1. **`kppmods-colorsoft-pro_1.7.3_kindlehf.ipk`** *(Recommended — Includes 2026 Carafe UI Enabler!)*
+1. **`kppmods-colorsoft-pro_1.7.4_kindlehf.ipk`** *(Recommended — Includes 2026 Carafe UI Enabler!)*
    Full `opkg` package containing:
    - **2026 Carafe Kindle UI Enabler (`libkppmods-colorsoft-carafe.so` + `enable-2026-ui.sh` + `libkppmods-colorsoft-qsd.so`)**: Unlocks Amazon's server-gated 2026 Carafe Left Navigation Sidebar, Swipe-Up Task Switcher, Jump Back In / Recently Added Home cards, Library Genres & Tags, and Personal Doc cover thumbnails on firmware `5.20.3`.
    - **Colorsoft Vivid & Kalam Typography (`libkppmods-colorsoft-pro.so` + `main.js`)**: System-wide `Kalam` UI font, custom stock Home wallpapers, custom Kaleido 3 restart splash, and Vivid UI overrides.
-2. **`kppmods-colorsoft-pro-ui-only_1.7.3_kindlehf.ipk`** *(Safe UI-Only Fallback)*
+2. **`kppmods-colorsoft-pro-ui-only_1.7.4_kindlehf.ipk`** *(Safe UI-Only Fallback)*
    Standalone `opkg` package with the Default Kindle UI React Native font switcher, Stock Home Wallpapers, Custom Restart Screen, and Vivid UI Quick Settings — with **zero native `LD_PRELOAD` / C++ hooks**.
-3. **`colorsoft-pro_1.7.3_full-kindlehf-bundle.tar.gz`** & **`colorsoft-pro_1.7.3_ui-only-bundle.tar.gz`**
+3. **`colorsoft-pro_1.7.4_full-kindlehf-bundle.tar.gz`** & **`colorsoft-pro_1.7.4_ui-only-bundle.tar.gz`**
    Direct extension directory tarballs for manual SFTP/USB extraction into `/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/`.
 
 ## Installing or Upgrading on Kindle via SSH (`[root@kindle us]#`)
 
 ```sh
-curl -L -o /mnt/us/kppmods-colorsoft-pro_1.7.3_kindlehf.ipk https://raw.githubusercontent.com/AdamX67/kppmods/arena/44cebdc4-kppmods/releases/colorsoft-pro/kppmods-colorsoft-pro_1.7.3_kindlehf.ipk
+curl -L -o /mnt/us/kppmods-colorsoft-pro_1.7.4_kindlehf.ipk https://raw.githubusercontent.com/AdamX67/kppmods/arena/44cebdc4-kppmods/releases/colorsoft-pro/kppmods-colorsoft-pro_1.7.4_kindlehf.ipk
 rm -f /var/local/kppmods/state/data/colorsoft-pro.json /mnt/us/.eink-sdk/var/lib/kppmods/data/colorsoft-pro.json
-/bin/sh /mnt/us/.eink-sdk/control/run opkg install --force-reinstall /mnt/us/kppmods-colorsoft-pro_1.7.3_kindlehf.ipk
+/bin/sh /mnt/us/.eink-sdk/control/run opkg install --force-reinstall /mnt/us/kppmods-colorsoft-pro_1.7.4_kindlehf.ipk
 /var/local/kppmods/current/bin/kppmod reload
 ```
 
@@ -26,6 +26,30 @@ To switch back to the classic Kindle UI at any time, toggle **Newest 2026 Kindle
 ```sh
 /bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/enable-2026-ui.sh disable-and-reload
 ```
+
+## What's New in 1.7.4 — Safe Mode (no more permanent stuck boot)
+
+**If your Kindle is currently stuck on the tree logo, this build cannot install
+itself — read `RECOVERY-STUCK-BOOT.md` first.** 1.7.4 exists so it can never
+happen to you again.
+
+- **`restart framework` is gone from every code path.** Stopping and starting
+  the Java framework mid-boot can leave `cvm` half-initialized, which presents
+  as a permanent tree screen with no way back in. All "the UI will not come
+  back" paths now restore the classic UI, `sync`, and issue a real reboot.
+- **The native hooks disable themselves after one failed start.** The 2026
+  Carafe preload runs inside `KPPMainApp` before the UI is drawn, so it is the
+  only code that can rescue a device that never reaches the Home screen. It now
+  keeps a boot marker on `/mnt/us` (survives power cycles) and, if the previous
+  start never reached JS activation, skips the in-memory patches and writes
+  `/mnt/us/colorsoft-pro/native-disabled` — the device boots the stock UI by
+  itself, with the 2026 flags still honoured.
+- **One file to undo it, reachable over USB.** `/mnt/us/colorsoft-pro/native-disabled`
+  is on the partition your computer mounts. Delete it, or use **Startup Safety →
+  Native Hooks retry** in the Toolkit, and the native path is retried on the
+  next restart.
+- **A deliberate restart is never mistaken for a failed boot** — the watchdog's
+  grace marker suppresses the safe-mode trigger.
 
 ## What's New in 1.7.3 — Restarts That Actually Restart
 

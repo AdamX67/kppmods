@@ -542,6 +542,7 @@ export function Carafe2026FeatureCard({ fontFamily, onTriggerRestart }) {
 export function StartupSafetyCard({ fontFamily }) {
   const extension = useExtension();
   const [state, setState] = useState(null);
+  const [nativeState, setNativeState] = useState('unknown');
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
 
@@ -572,7 +573,23 @@ export function StartupSafetyCard({ fontFamily }) {
 
   const refresh = useCallback(() => {
     run('watchdog-status', 'status');
-  }, [run]);
+    if (typeof extension.exec !== 'function') return;
+    extension
+      .exec(['/bin/sh', `${extension.root}/enable-2026-ui.sh`, 'native-status'], {
+        timeout: 6
+      })
+      .then((res) => {
+        const text = String((res && res.stdout) || '').trim();
+        if (!text) return;
+        try {
+          const parsed = JSON.parse(text);
+          setNativeState(parsed.native === 'enabled' ? 'enabled' : 'disabled');
+        } catch {
+          // Non-JSON output; leave the previous state.
+        }
+      })
+      .catch(() => {});
+  }, [run, extension]);
 
   useEffect(() => {
     refresh();
@@ -694,6 +711,44 @@ export function StartupSafetyCard({ fontFamily }) {
               style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
             >
               ↺ Reset Counter
+            </Text>
+          </NativeButton>
+        </View>
+
+        <View style={{ width: '100%', paddingHorizontal: 4 }}>
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="Retry the native 2026 hooks"
+            onPress={() => {
+              run('native-retry', 'native-retry');
+              setNativeState('enabled');
+              setMessage(
+                'Native 2026 hooks re-enabled. Restart the UI once to apply them.'
+              );
+            }}
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor:
+                nativeState === 'disabled' ? JEWEL_TONES.amber : '#FFFFFF',
+              paddingVertical: 9,
+              alignItems: 'center'
+            }}
+          >
+            <Text
+              size={13}
+              style={{
+                fontWeight: 'bold',
+                color: '#000000',
+                backgroundColor:
+                  nativeState === 'disabled' ? JEWEL_TONES.amber : '#FFFFFF',
+                fontFamily
+              }}
+            >
+              {nativeState === 'disabled'
+                ? 'Native Hooks OFF — tap to retry'
+                : 'Native Hooks ON (retry)'}
             </Text>
           </NativeButton>
         </View>

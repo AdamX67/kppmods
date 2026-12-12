@@ -412,6 +412,19 @@ export function activate(extension) {
   // Mirror bundled Kalam TTF fonts to /mnt/us/fonts on startup & launch post-ready
   // quickstepd UX-refresh shim when 2026 Carafe UI is enabled!
   if (typeof extension.exec === 'function') {
+    // Reaching activate() proves the UI came up, so the native preload's
+    // boot-attempt guard can clear its "pending" marker. Without this the
+    // preload would assume the next boot is also failing and stay disabled.
+    extension
+      .exec(
+        [
+          '/bin/sh',
+          '-c',
+          'mkdir -p /mnt/us/colorsoft-pro && : > /mnt/us/colorsoft-pro/boot-ok'
+        ],
+        { timeout: 5 }
+      )
+      .catch(() => {});
     // Boot watchdog: if KPPMainApp ever aborts during startup, roll the 2026
     // hooks back automatically instead of leaving the device on the Amazon
     // "Application error" dialog until a manual restart.

@@ -337,13 +337,19 @@ reload_kpp_ui() {
       /sbin/initctl restart kppmainapp >/dev/null 2>&1 || true
       sleep 3
       if ! pidof KPPMainApp >/dev/null 2>&1; then
-        # Hard fallback: classic UI, watchdog rollback released, restart again.
+        # Hard fallback: restore the stock 2026-off state and reboot the device
+        # properly. NEVER `restart framework` here: stopping/starting the Java
+        # framework mid-boot can leave cvm half-initialized, which presents as a
+        # permanent "tree" splash with no way back in.
         if [ -f "$WATCHDOG" ]; then
           /bin/sh "$WATCHDOG" ungrace >/dev/null 2>&1 || true
         fi
         disable_2026_ui >/dev/null 2>&1 || true
-        /sbin/initctl restart kppmainapp >/dev/null 2>&1 ||
-          restart framework >/dev/null 2>&1 || true
+        if ! pidof KPPMainApp >/dev/null 2>&1; then
+          sync
+          eips -c >/dev/null 2>&1 || true
+          /sbin/reboot >/dev/null 2>&1 || reboot >/dev/null 2>&1 || true
+        fi
       fi
     ) >/dev/null 2>&1 &
   fi
@@ -389,6 +395,27 @@ case "${1:-status}" in
     ;;
   watchdog-ungrace)
     watchdog_cmd ungrace
+    ;;
+  native-retry)
+    # Clear every "native hooks are off" lever so the next KPPMainApp start
+    # patches again. This is the recovery path after safe mode kicked in, and it
+    # is safe to run from the Toolkit because it touches no flag files.
+    rm -f "$KILL_SWITCH" \
+      "${ROOT}/mnt/us/colorsoft-pro/native-disabled" \
+      "${ROOT}/mnt/us/colorsoft-pro/boot-pending" \
+      "${ROOT}/var/local/colorsoft-pro/boot-fails/native-disabled" 2>/dev/null || true
+    mkdir -p "${ROOT}/mnt/us/colorsoft-pro" 2>/dev/null || true
+    : >"${ROOT}/mnt/us/colorsoft-pro/boot-ok" 2>/dev/null || true
+    watchdog_cmd reset
+    printf '{"native":"enabled","retry":true}\n'
+    ;;
+  native-status)
+    if [ -f "$KILL_SWITCH" ] ||
+      [ -f "${ROOT}/mnt/us/colorsoft-pro/native-disabled" ]; then
+      printf '{"native":"disabled"}\n'
+    else
+      printf '{"native":"enabled"}\n'
+    fi
     ;;
   watchdog-status)
     if [ -f "$WATCHDOG" ]; then

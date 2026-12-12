@@ -548,9 +548,98 @@ void patchOptionalThumbFeatureDefaults(const SegList &segs) noexcept {
 // this file exists the native patcher stays completely hands-off, so a bad
 // firmware interaction can never put the device into a crash-restart loop.
 bool nativeDisabledByKillSwitch() noexcept {
-    static constexpr const char *kPath = "/var/local/colorsoft-pro/native-disabled";
+    // /var/local is the watchdog's switch; /mnt/us is the user-reachable one
+    // (the FAT partition is what shows up over USB when the UI is dead).
+    static constexpr const char *kPaths[] = {
+        "/var/local/colorsoft-pro/native-disabled",
+        "/mnt/us/colorsoft-pro/native-disabled",
+    };
+    for (const char *path : kPaths) {
+        struct stat st {};
+        if (stat(path, &st) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------
+// Boot-attempt guard ("safe mode").
+//
+// The preload constructor runs inside KPPMainApp *before* the 2026 UI is drawn,
+// which makes it the only place that can rescue a device whose startup is
+// failing. rootfs is read-only and the logs do not survive a power cycle, so
+// this deliberately keeps its bookkeeping on the FAT user partition (/mnt/us)
+// where a later boot - or the user over USB - can see it.
+//
+//   /mnt/us/colorsoft-pro/boot-pending   written at every KPPMainApp load
+//   /mnt/us/colorsoft-pro/boot-ok        touched by activate() once the UI runs
+//   /mnt/us/colorsoft-pro/native-disabled  user override; also written by the
+//                                        watchdog and by safe mode itself
+//
+// If a pending marker exists and boot-ok is MISSING, the previous KPPMainApp
+// never reached JS activation: patching is a prime suspect, so we skip the
+// in-memory patches for this boot (the /var/local flags are still honoured, so
+// the UI still comes up) and escalate the disable marker. Clearing
+// /mnt/us/colorsoft-pro/native-disabled in the Toolkit (or deleting it over
+// USB) retries the native path - no reinstall needed.
+// ---------------------------------------------------------------------------
+constexpr char kBootStateDir[] = "/mnt/us/colorsoft-pro";
+constexpr char kBootPending[] = "/mnt/us/colorsoft-pro/boot-pending";
+constexpr char kBootOk[] = "/mnt/us/colorsoft-pro/boot-ok";
+constexpr char kBootSkip[] = "/mnt/us/colorsoft-pro/native-disabled";
+constexpr char kWatchdogGrace[] = "/var/run/colorsoft-pro-watchdog.grace";
+
+bool pathExists(const char *path) noexcept {
     struct stat st {};
-    return stat(kPath, &st) == 0;
+    return stat(path, &st) == 0;
+}
+
+// A deliberate restart (kppmod reload, "Restart UI", firmware update) is not a
+// failed boot. The watchdog writes this marker before it swaps the process.
+bool restartInProgress() noexcept {
+    return pathExists(kWatchdogGrace);
+}
+
+bool previousBootNeverReachedUi() noexcept {
+    return pathExists(kBootPending) && !pathExists(kBootOk);
+}
+
+void noteBootSkippedNative() noexcept {
+    int fd = open(kBootSkip, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) {
+        static const char note[] =
+            "native 2026 hooks skipped: previous KPPMainApp start never reached "
+            "the UI. Delete this file to retry.\n";
+        (void)!write(fd, note, sizeof(note) - 1);
+        close(fd);
+    }
+}
+
+// Called from the constructor, before any patching is attempted.
+// Returns true when patching is allowed for this boot.
+bool beginBootAttempt() noexcept {
+    if (!restartInProgress()) {
+        (void)mkdir(kBootStateDir, 0755);
+        if (previousBootNeverReachedUi()) {
+            noteBootSkippedNative();
+            syslog(LOG_ERR,
+                   "colorsoft: previous start never reached the UI; skipping "
+                   "native 2026 patches for this boot");
+            // Still mark the attempt, otherwise the next boot sees the same
+            // stale pending marker and never recovers on its own.
+            const int fd = open(kBootPending, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd >= 0) {
+                close(fd);
+            }
+            return false;
+        }
+        const int fd = open(kBootPending, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd >= 0) {
+            close(fd);
+        }
+    }
+    return true;
 }
 
 void runStartupCarafePatch() noexcept {
@@ -558,6 +647,9 @@ void runStartupCarafePatch() noexcept {
         return;
     }
     if (nativeDisabledByKillSwitch()) {
+        return;
+    }
+    if (!beginBootAttempt()) {
         return;
     }
     loadSettingsOnce();
