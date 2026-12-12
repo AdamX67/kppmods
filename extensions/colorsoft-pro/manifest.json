@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "colorsoft-pro",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "title": "Colorsoft Pro",
   "description": "2026 Carafe Kindle UI Enabler + Personalization Toolkit: unlocks Amazon's 2026 Carafe Sidebar, Swipe-Up Task Switcher, Jump Back In Home & Library Tags on 5.20.3, plus Kalam UI font, stock Home wallpapers, and Kaleido 3 Vivid tools.",
   "ui": ["main.jsx"],
@@ -28,7 +28,9 @@
     "restartTheme": "editorial",
     "restartQuote": "“Every page in full Kaleido 3 color.”",
     "restartOwnerName": "My Kindle",
-    "restartShowGreeting": true
+    "restartShowGreeting": true,
+    "watchdogEnabled": true,
+    "watchdogCrashThreshold": 2
   },
   "settingsSchema": {
     "ui2026Enabled": {
@@ -84,6 +86,12 @@
     },
     "restartShowGreeting": {
       "type": "boolean"
+    },
+    "watchdogEnabled": {
+      "type": "boolean"
+    },
+    "watchdogCrashThreshold": {
+      "type": "number"
     }
   },
   "actions": {
@@ -111,6 +119,16 @@
       "argv": ["/bin/sh", "enable-2026-ui.sh", "disable-and-reload"],
       "user": "root",
       "timeout": 20
+    },
+    "recover-colorsoft-pro": {
+      "argv": ["/bin/sh", "recover.sh", "full"],
+      "user": "root",
+      "timeout": 30
+    },
+    "arm-crash-watchdog": {
+      "argv": ["/bin/sh", "watchdog.sh", "arm"],
+      "user": "root",
+      "timeout": 10
     }
   },
   "apps": [

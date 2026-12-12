@@ -1,22 +1,22 @@
-# Colorsoft Pro (1.7.1) — Kindle Colorsoft Firmware 5.20.3 (`kindlehf`)
+# Colorsoft Pro (1.7.2) — Kindle Colorsoft Firmware 5.20.3 (`kindlehf`)
 
 ## Included Artifacts
 
-1. **`kppmods-colorsoft-pro_1.7.1_kindlehf.ipk`** *(Recommended — Includes 2026 Carafe UI Enabler!)*
+1. **`kppmods-colorsoft-pro_1.7.2_kindlehf.ipk`** *(Recommended — Includes 2026 Carafe UI Enabler!)*
    Full `opkg` package containing:
    - **2026 Carafe Kindle UI Enabler (`libkppmods-colorsoft-carafe.so` + `enable-2026-ui.sh` + `libkppmods-colorsoft-qsd.so`)**: Unlocks Amazon's server-gated 2026 Carafe Left Navigation Sidebar, Swipe-Up Task Switcher, Jump Back In / Recently Added Home cards, Library Genres & Tags, and Personal Doc cover thumbnails on firmware `5.20.3`.
    - **Colorsoft Vivid & Kalam Typography (`libkppmods-colorsoft-pro.so` + `main.js`)**: System-wide `Kalam` UI font, custom stock Home wallpapers, custom Kaleido 3 restart splash, and Vivid UI overrides.
-2. **`kppmods-colorsoft-pro-ui-only_1.7.1_kindlehf.ipk`** *(Safe UI-Only Fallback)*
+2. **`kppmods-colorsoft-pro-ui-only_1.7.2_kindlehf.ipk`** *(Safe UI-Only Fallback)*
    Standalone `opkg` package with the Default Kindle UI React Native font switcher, Stock Home Wallpapers, Custom Restart Screen, and Vivid UI Quick Settings — with **zero native `LD_PRELOAD` / C++ hooks**.
-3. **`colorsoft-pro_1.7.1_full-kindlehf-bundle.tar.gz`** & **`colorsoft-pro_1.7.1_ui-only-bundle.tar.gz`**
+3. **`colorsoft-pro_1.7.2_full-kindlehf-bundle.tar.gz`** & **`colorsoft-pro_1.7.2_ui-only-bundle.tar.gz`**
    Direct extension directory tarballs for manual SFTP/USB extraction into `/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/`.
 
 ## Installing or Upgrading on Kindle via SSH (`[root@kindle us]#`)
 
 ```sh
-curl -L -o /mnt/us/kppmods-colorsoft-pro_1.7.1_kindlehf.ipk https://raw.githubusercontent.com/AdamX67/kppmods/arena/44cebdc4-kppmods/releases/colorsoft-pro/kppmods-colorsoft-pro_1.7.1_kindlehf.ipk
+curl -L -o /mnt/us/kppmods-colorsoft-pro_1.7.2_kindlehf.ipk https://raw.githubusercontent.com/AdamX67/kppmods/arena/44cebdc4-kppmods/releases/colorsoft-pro/kppmods-colorsoft-pro_1.7.2_kindlehf.ipk
 rm -f /var/local/kppmods/state/data/colorsoft-pro.json /mnt/us/.eink-sdk/var/lib/kppmods/data/colorsoft-pro.json
-/bin/sh /mnt/us/.eink-sdk/control/run opkg install --force-reinstall /mnt/us/kppmods-colorsoft-pro_1.7.1_kindlehf.ipk
+/bin/sh /mnt/us/.eink-sdk/control/run opkg install --force-reinstall /mnt/us/kppmods-colorsoft-pro_1.7.2_kindlehf.ipk
 /var/local/kppmods/current/bin/kppmod reload
 ```
 
@@ -44,6 +44,33 @@ To switch back to the classic Kindle UI at any time, toggle **Newest 2026 Kindle
   always one tap away, and the Colorsoft settings page is grouped into
   Toolkit · 2026 Carafe UI · Typography & Home · Restart Screen ·
   Color & Calibration.
+
+## If Kindle Shows "Application error" (Crash Recovery)
+
+1.7.2 adds a **boot watchdog** that fixes this automatically: it watches the
+first 90 seconds of every `KPPMainApp` start and, after two failed starts,
+disables the 2026 native hooks; after a third it restores the classic 5.20.3
+flags — so the stock UI comes back on its own instead of needing a manual
+restart.
+
+If you are still on an older build, run this once over SSH:
+
+```sh
+# Recover now (restores the classic UI and stops the restart loop)
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/recover.sh
+
+# Only turn the 2026 native hooks off, keeping the flags
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/recover.sh soft
+
+# Just print diagnostics (flags, kill switch, watchdog state, loaded preloads)
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/recover.sh report
+```
+
+Then in **Colorsoft Toolkit → Startup Safety** press **Reset Counter** and
+**Native On** to retry. The watchdog also lives at
+`/var/log/kppmods-watchdog.log`, and its kill switch is the file
+`/var/local/colorsoft-pro/native-disabled` (deleting it re-enables the native
+hooks).
 
 ## Verifying the Install
 

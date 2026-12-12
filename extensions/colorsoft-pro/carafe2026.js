@@ -385,12 +385,27 @@ export function install2026CarafeEnhancements(extension, studioRoute) {
           return changed ? React.cloneElement(node, {}, nextChildren) : node;
         };
 
+        // Render the stock sidebar as an element. Calling it as a plain
+        // function crashes instantly when Amazon ships a class component, which
+        // surfaces as the "application error" dialog on every launch.
+        const renderStockSidebar = (props) =>
+          React.isValidElement(OrigSidebar)
+            ? OrigSidebar
+            : React.createElement(OrigSidebar, props);
+
         const PatchedSidebar = function ColorsoftCarafeSidebar(props) {
           const selected = Boolean(
             props &&
             (props.activeNavItem === routeToken || props.activeAppID === routeToken)
           );
-          return injectSidebar(OrigSidebar(props), selected);
+          let tree = null;
+          try {
+            tree = renderStockSidebar(props);
+            return injectSidebar(tree, selected);
+          } catch {
+            // Never let an enhancer take down the shell: fall back to stock.
+            return tree;
+          }
         };
         PatchedSidebar.__colorsoftSidebar = true;
 
@@ -484,7 +499,12 @@ export function install2026CarafeEnhancements(extension, studioRoute) {
         );
 
       const WrappedShortcuts = function ColorsoftCarafeShortcuts(props) {
-        const tree = origShortcuts(props);
+        let tree;
+        try {
+          tree = origShortcuts(props);
+        } catch {
+          return null;
+        }
         const toolkitIcon = extension.asset('assets/toolkit.svg');
         const fontIcon = extension.asset('assets/vivid-on.svg');
         const extra = React.createElement(

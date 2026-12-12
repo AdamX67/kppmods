@@ -412,6 +412,12 @@ export function activate(extension) {
   // Mirror bundled Kalam TTF fonts to /mnt/us/fonts on startup & launch post-ready
   // quickstepd UX-refresh shim when 2026 Carafe UI is enabled!
   if (typeof extension.exec === 'function') {
+    // Boot watchdog: if KPPMainApp ever aborts during startup, roll the 2026
+    // hooks back automatically instead of leaving the device on the Amazon
+    // "Application error" dialog until a manual restart.
+    extension
+      .exec(['/bin/sh', `${extension.root}/watchdog.sh`, 'arm'], { timeout: 6 })
+      .catch(() => {});
     extension
       .exec(['/bin/sh', `${extension.root}/system-customizer.sh`, 'install-fonts'], {
         timeout: 8
@@ -427,7 +433,9 @@ export function activate(extension) {
         ui2026PdocCovers: extension.settings.get('ui2026PdocCovers', true),
         ui2026Workspace: extension.settings.get('ui2026Workspace', false),
         ui2026SearchWeblabs: extension.settings.get('ui2026SearchWeblabs', false),
-        ui2026CloudWeblabs: extension.settings.get('ui2026CloudWeblabs', false)
+        ui2026CloudWeblabs: extension.settings.get('ui2026CloudWeblabs', false),
+        watchdogEnabled: extension.settings.get('watchdogEnabled', true),
+        watchdogCrashThreshold: extension.settings.get('watchdogCrashThreshold', 2)
       });
       extension
         .exec(['/bin/sh', ui2026Script, 'write-settings', mirrorPayload], {

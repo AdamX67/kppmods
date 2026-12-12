@@ -515,6 +515,33 @@ To switch back to the classic Kindle UI at any time, toggle **Newest 2026 Kindle
   Toolkit · 2026 Carafe UI · Typography & Home · Restart Screen ·
   Color & Calibration.
 
+## If Kindle Shows "Application error" (Crash Recovery)
+
+1.7.2 adds a **boot watchdog** that fixes this automatically: it watches the
+first 90 seconds of every `KPPMainApp` start and, after two failed starts,
+disables the 2026 native hooks; after a third it restores the classic 5.20.3
+flags — so the stock UI comes back on its own instead of needing a manual
+restart.
+
+If you are still on an older build, run this once over SSH:
+
+```sh
+# Recover now (restores the classic UI and stops the restart loop)
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/recover.sh
+
+# Only turn the 2026 native hooks off, keeping the flags
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/recover.sh soft
+
+# Just print diagnostics (flags, kill switch, watchdog state, loaded preloads)
+/bin/sh /var/run/eink-sdk/usr/lib/kppmods/extensions/colorsoft-pro/recover.sh report
+```
+
+Then in **Colorsoft Toolkit → Startup Safety** press **Reset Counter** and
+**Native On** to retry. The watchdog also lives at
+`/var/log/kppmods-watchdog.log`, and its kill switch is the file
+`/var/local/colorsoft-pro/native-disabled` (deleting it re-enables the native
+hooks).
+
 ## Verifying the Install
 
 ```sh

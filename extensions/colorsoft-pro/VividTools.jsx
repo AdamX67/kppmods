@@ -186,7 +186,15 @@ export function Carafe2026FeatureCard({ fontFamily, onTriggerRestart }) {
       ui2026CloudWeblabs:
         overrides.ui2026CloudWeblabs !== undefined
           ? overrides.ui2026CloudWeblabs
-          : ui2026CloudWeblabs
+          : ui2026CloudWeblabs,
+      watchdogEnabled:
+        overrides.watchdogEnabled !== undefined
+          ? overrides.watchdogEnabled
+          : extension.settings.get('watchdogEnabled', true),
+      watchdogCrashThreshold:
+        overrides.watchdogCrashThreshold !== undefined
+          ? overrides.watchdogCrashThreshold
+          : extension.settings.get('watchdogCrashThreshold', 2)
     };
 
     if (typeof extension.exec !== 'function') {
@@ -523,6 +531,239 @@ export function Carafe2026FeatureCard({ fontFamily, onTriggerRestart }) {
           }}
         >
           {applyBanner}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+// Startup safety: surfaces the boot watchdog so an "Application error" loop is
+// visible and one tap away from being fixed, without reflashing anything.
+export function StartupSafetyCard({ fontFamily }) {
+  const extension = useExtension();
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState('');
+
+  const run = useCallback(
+    (cmd, label) => {
+      if (typeof extension.exec !== 'function') {
+        setMessage('Shell actions are only available on the Kindle.');
+        return;
+      }
+      setBusy(label);
+      extension
+        .exec(['/bin/sh', `${extension.root}/enable-2026-ui.sh`, cmd], { timeout: 10 })
+        .then((res) => {
+          const text = String((res && res.stdout) || '').trim();
+          if (text) {
+            try {
+              setState(JSON.parse(text));
+            } catch {
+              // Command returned something other than watchdog JSON.
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => setBusy(''));
+    },
+    [extension]
+  );
+
+  const refresh = useCallback(() => {
+    run('watchdog-status', 'status');
+  }, [run]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const armed = Boolean(state && state.armed);
+  const failures = (state && state.consecutiveFailures) || 0;
+  const threshold = (state && state.threshold) || 2;
+  const healthy = failures === 0;
+
+  return (
+    <View
+      style={{
+        width: '100%',
+        borderWidth: 2,
+        borderColor: '#000000',
+        backgroundColor: '#FFFFFF',
+        padding: 14,
+        marginBottom: 14
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 4
+        }}
+      >
+        <Text
+          variant="title"
+          size={19}
+          style={{ flex: 1, color: '#000000', marginRight: 8, fontFamily }}
+        >
+          Startup Safety · Crash Watchdog
+        </Text>
+        <View
+          style={{
+            backgroundColor: healthy ? JEWEL_TONES.emerald : JEWEL_TONES.crimson,
+            borderWidth: 2,
+            borderColor: '#000000',
+            paddingHorizontal: 8,
+            paddingVertical: 2
+          }}
+        >
+          <Text
+            size={11}
+            style={{
+              fontWeight: 'bold',
+              color: '#FFFFFF',
+              backgroundColor: healthy ? JEWEL_TONES.emerald : JEWEL_TONES.crimson,
+              fontFamily
+            }}
+          >
+            {healthy ? 'HEALTHY' : `${failures} CRASH${failures === 1 ? '' : 'ES'}`}
+          </Text>
+        </View>
+      </View>
+
+      <Text size={13} style={{ color: '#333333', marginBottom: 10, fontFamily }}>
+        Watches the first{' '}
+        {state && state.windowSeconds ? `${state.windowSeconds} seconds` : '90 seconds'}{' '}
+        of every Kindle UI start. After {threshold} failed starts it turns the 2026
+        native hooks off by itself, then restores the classic 5.20.3 UI — so an
+        “Application error” never needs a manual restart again.
+      </Text>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
+        <View style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}>
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="Re-arm the crash watchdog"
+            onPress={() => {
+              run('arm-watchdog', 'arm');
+              setMessage('Watchdog armed — it will guard the next Kindle UI start.');
+            }}
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: armed ? JEWEL_TONES.emerald : '#FFFFFF',
+              paddingVertical: 9,
+              alignItems: 'center'
+            }}
+          >
+            <Text
+              size={13}
+              style={{
+                fontWeight: 'bold',
+                color: armed ? '#FFFFFF' : '#000000',
+                backgroundColor: armed ? JEWEL_TONES.emerald : '#FFFFFF',
+                fontFamily
+              }}
+            >
+              {armed ? '✓ Watchdog Armed' : 'Arm Watchdog'}
+            </Text>
+          </NativeButton>
+        </View>
+
+        <View style={{ width: '50%', paddingHorizontal: 4, marginBottom: 8 }}>
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="Reset the crash counter"
+            onPress={() => {
+              run('watchdog-reset', 'reset');
+              setMessage('Crash counter reset to zero.');
+            }}
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              paddingVertical: 9,
+              alignItems: 'center'
+            }}
+          >
+            <Text
+              size={13}
+              style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+            >
+              ↺ Reset Counter
+            </Text>
+          </NativeButton>
+        </View>
+
+        <View style={{ width: '50%', paddingHorizontal: 4 }}>
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="Disable the 2026 native hooks only"
+            onPress={() => {
+              run('kill-native', 'kill');
+              setMessage(
+                'Native 2026 hooks disabled. Flags stay; restart the UI to test the classic hooks.'
+              );
+            }}
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              paddingVertical: 9,
+              alignItems: 'center'
+            }}
+          >
+            <Text
+              size={12}
+              style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+            >
+              ⚠ Native Off
+            </Text>
+          </NativeButton>
+        </View>
+
+        <View style={{ width: '50%', paddingHorizontal: 4 }}>
+          <NativeButton
+            accessibilityRole="button"
+            accessibilityLabel="Re-enable the 2026 native hooks"
+            onPress={() => {
+              run('revive-native', 'revive');
+              setMessage('Native 2026 hooks re-enabled.');
+            }}
+            style={{
+              width: '100%',
+              borderWidth: 2,
+              borderColor: '#000000',
+              backgroundColor: '#FFFFFF',
+              paddingVertical: 9,
+              alignItems: 'center'
+            }}
+          >
+            <Text
+              size={12}
+              style={{ fontWeight: 'bold', color: '#000000', fontFamily }}
+            >
+              ✦ Native On
+            </Text>
+          </NativeButton>
+        </View>
+      </View>
+
+      {busy ? (
+        <Text
+          size={12}
+          style={{ color: JEWEL_TONES.royalBlue, fontWeight: 'bold', fontFamily }}
+        >
+          Working: {busy}…
+        </Text>
+      ) : null}
+      {message ? (
+        <Text size={12} style={{ color: '#333333', marginTop: 4, fontFamily }}>
+          {message}
         </Text>
       ) : null}
     </View>
@@ -1927,6 +2168,8 @@ export function PowerPersonalizationToolkit({ compact = false, section = 'all' }
           </View>
         </>
       ) : null}
+
+      {!compact ? <StartupSafetyCard fontFamily={fontFamily} /> : null}
 
       {!compact ? (
         <View

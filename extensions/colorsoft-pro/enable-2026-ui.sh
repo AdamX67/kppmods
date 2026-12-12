@@ -41,6 +41,17 @@ if ! group_exists "$FLAG_GROUP" && group_exists javauser; then
 fi
 FLAG_OWNER="framework:${FLAG_GROUP}"
 
+WATCHDOG="${HERE}/watchdog.sh"
+
+# Native crash kill switch: presence means colorsoft_carafe.cpp keeps hands off.
+KILL_SWITCH="${VAR}/colorsoft-pro/native-disabled"
+
+watchdog_cmd() {
+  [ -f "$WATCHDOG" ] || return 0
+  [ -x /bin/sh ] || return 0
+  /bin/sh "$WATCHDOG" "$@" >/dev/null 2>&1 || true
+}
+
 find_kppmod_bin() {
   for candidate in \
     /var/local/kppmods/current/bin/kppmod \
@@ -156,6 +167,13 @@ enable_2026_ui() {
     write_t1_flag "$name"
   done
   sync_optional_files
+  # A fresh enable always retries the native hooks, and re-arms the crash
+  # watchdog so a startup abort can never strand the device on the Amazon
+  # "Application error" dialog.
+  rm -f "$KILL_SWITCH" 2>/dev/null || true
+  mkdir -p "$(dirname "$KILL_SWITCH")" 2>/dev/null || true
+  watchdog_cmd reset
+  watchdog_cmd arm
   : >"${BACKUP}/enabled"
   printf '{"status":"enabled","flags":["ENABLE_KPP_CHROME","ENABLE_UX_REFRESH","KINDLE_FEATURE_1479342"]}\n'
 }
@@ -177,6 +195,9 @@ disable_2026_ui() {
     rm -f "${KFT_DIR}/${t}"
   done
   rm -f "${BACKUP}/enabled"
+  mkdir -p "$(dirname "$KILL_SWITCH")" 2>/dev/null || true
+  : >"$KILL_SWITCH"
+  watchdog_cmd disarm
   if [ -x /sbin/initctl ]; then
     /sbin/initctl restart quickstepd >/dev/null 2>&1 || true
   fi
@@ -321,6 +342,32 @@ case "${1:-status}" in
   reload)
     reload_kpp_ui
     ;;
+  arm-watchdog)
+    watchdog_cmd arm
+    ;;
+  disarm-watchdog)
+    watchdog_cmd disarm
+    ;;
+  watchdog-reset)
+    watchdog_cmd reset
+    ;;
+  watchdog-status)
+    if [ -f "$WATCHDOG" ]; then
+      /bin/sh "$WATCHDOG" status
+    else
+      printf '{"armed":0,"reason":"watchdog missing"}\n'
+    fi
+    ;;
+  kill-native)
+    # Emergency: stop the 2026 native hooks now (flags stay as they are).
+    mkdir -p "$(dirname "$KILL_SWITCH")" 2>/dev/null || true
+    : >"$KILL_SWITCH"
+    printf '{"native":"disabled"}\n'
+    ;;
+  revive-native)
+    rm -f "$KILL_SWITCH" 2>/dev/null || true
+    printf '{"native":"enabled"}\n'
+    ;;
   enable-and-reload)
     enable_2026_ui
     reload_kpp_ui
@@ -330,7 +377,7 @@ case "${1:-status}" in
     reload_kpp_ui
     ;;
   *)
-    echo "usage: $0 {status|enable|disable|write-settings JSON|apply-quickstepd|reload|enable-and-reload|disable-and-reload}" >&2
+    echo "usage: $0 {status|enable|disable|write-settings JSON|apply-quickstepd|reload|enable-and-reload|disable-and-reload|arm-watchdog|disarm-watchdog|watchdog-status|watchdog-reset|kill-native|revive-native}" >&2
     exit 2
     ;;
 esac

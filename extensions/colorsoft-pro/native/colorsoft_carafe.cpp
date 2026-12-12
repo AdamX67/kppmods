@@ -186,6 +186,7 @@ void loadSettingsOnce() noexcept {
 struct SegList {
     Segment items[16];
     size_t count = 0;
+    uintptr_t loadBias = 0;
 };
 
 int phdrCallback(dl_phdr_info *info, size_t, void *opaque) {
@@ -193,6 +194,7 @@ int phdrCallback(dl_phdr_info *info, size_t, void *opaque) {
         return 0;
     }
     auto *list = static_cast<SegList *>(opaque);
+    list->loadBias = static_cast<uintptr_t>(info->dlpi_addr);
     for (unsigned i = 0; i < info->dlpi_phnum && list->count < 16; ++i) {
         const auto &phdr = info->dlpi_phdr[i];
         if (phdr.p_type == PT_LOAD && (phdr.p_flags & PF_R)) {
@@ -219,39 +221,119 @@ bool isExecutableRange(const SegList &segs, uintptr_t addr,
     return false;
 }
 
-bool patchFunctionReturnTrue(uintptr_t addr, size_t symSize,
-                             bool thumb) noexcept {
-    const size_t patchLen = thumb ? 4 : 8;
-    if (symSize < patchLen) {
+// Original page permission for a patched address, so we can put the mapping
+// back exactly as we found it. Restoring to a hard-coded R-X drops write access
+// from any GOT / .data.rel.ro slot that shares the page and makes the very next
+// relocation write fault inside KPPMainApp ("application error" on every boot).
+struct PagePerm {
+    uintptr_t page;
+    size_t span;
+    int prot;
+};
+
+bool protOfPage(uintptr_t page, int *prot) noexcept {
+    FILE *maps = fopen("/proc/self/maps", "re");
+    if (!maps) {
         return false;
     }
+    char line[512];
+    bool found = false;
+    while (fgets(line, sizeof(line), maps)) {
+        // Parse "lo-hi perms ..." without sscanf: keeps the module at the same
+        // GLIBC_2.4 symbol floor as the rest of the preload.
+        char *cursor = line;
+        const unsigned long lo = std::strtoul(cursor, &cursor, 16);
+        if (*cursor != '-') {
+            continue;
+        }
+        const unsigned long hi = std::strtoul(cursor + 1, &cursor, 16);
+        while (*cursor == ' ') {
+            ++cursor;
+        }
+        const char *perms = cursor;
+        if (perms[0] == '\0' || perms[1] == '\0' || perms[2] == '\0') {
+            continue;
+        }
+        if (page < lo || page >= hi) {
+            continue;
+        }
+        int value = 0;
+        if (perms[0] == 'r') value |= PROT_READ;
+        if (perms[1] == 'w') value |= PROT_WRITE;
+        if (perms[2] == 'x') value |= PROT_EXEC;
+        *prot = value;
+        found = true;
+        break;
+    }
+    fclose(maps);
+    return found;
+}
+
+// Write `len` bytes at `addr`, temporarily adding write permission, then
+// restoring the *original* protection instead of assuming executable-only.
+bool writeCodeBytes(uintptr_t addr, const void *src, size_t len,
+                    PagePerm *saved) noexcept {
     const long pageSize = sysconf(_SC_PAGESIZE);
     if (pageSize <= 0) {
         return false;
     }
     const uintptr_t mask = ~(static_cast<uintptr_t>(pageSize) - 1);
     const uintptr_t pageStart = addr & mask;
-    const uintptr_t pageEnd =
-        (addr + patchLen + static_cast<size_t>(pageSize) - 1) & mask;
+    const uintptr_t pageEnd = (addr + len + static_cast<size_t>(pageSize) - 1) & mask;
     const size_t span = static_cast<size_t>(pageEnd - pageStart);
 
-    if (mprotect(reinterpret_cast<void *>(pageStart), span,
-                 PROT_READ | PROT_WRITE | PROT_EXEC) != 0) {
+    int original = PROT_READ | PROT_EXEC;
+    if (!protOfPage(pageStart, &original)) {
         return false;
     }
-
-    auto *target = reinterpret_cast<unsigned char *>(addr);
-    if (thumb) {
-        const uint16_t insns[2] = {0x2001, 0x4770}; // movs r0, #1; bx lr
-        std::memcpy(target, insns, sizeof(insns));
-    } else {
-        const uint32_t insns[2] = {0xe3a00001u, 0xe12fff1eu}; // mov r0, #1; bx lr
-        std::memcpy(target, insns, sizeof(insns));
+    if (mprotect(reinterpret_cast<void *>(pageStart), span, original | PROT_WRITE) != 0) {
+        return false;
     }
-    __builtin___clear_cache(reinterpret_cast<char *>(target),
-                            reinterpret_cast<char *>(target + patchLen));
-    return mprotect(reinterpret_cast<void *>(pageStart), span,
-                    PROT_READ | PROT_EXEC) == 0;
+    std::memcpy(reinterpret_cast<void *>(addr), src, len);
+    __builtin___clear_cache(reinterpret_cast<char *>(addr),
+                            reinterpret_cast<char *>(addr + len));
+
+    // Put the mapping back exactly as we found it: never leave a live page
+    // executable-only if it was writable (GOT / .data.rel.ro share it).
+    const bool ok = mprotect(reinterpret_cast<void *>(pageStart), span, original) == 0;
+    if (saved) {
+        saved->page = pageStart;
+        saved->span = span;
+        saved->prot = original;
+    }
+    return ok;
+}
+
+// Patches a Thumb function prologue to `movs r0, #1; bx lr`, but only after
+// verifying the bytes it replaces look like a genuine function entry point.
+bool patchFunctionReturnTrue(uintptr_t addr, size_t symSize,
+                             bool thumb) noexcept {
+    const size_t patchLen = thumb ? 4 : 8;
+    if (symSize < patchLen || symSize > 4096) {
+        return false;
+    }
+    const auto *code = reinterpret_cast<const unsigned char *>(addr);
+    // Already patched? then this is a no-op rather than a double write.
+    if (thumb && code[0] == 0x01 && code[1] == 0x20 && code[2] == 0x70 &&
+        code[3] == 0x47) {
+        return true;
+    }
+    // A Thumb entry point must start with a push (B4xx/B5xx) or a 32-bit
+    // prologue halfword (E92D / F8DF ...). Anything else means the discovery
+    // pass mis-resolved the symbol, and patching it would corrupt the app.
+    if (thumb) {
+        const uint16_t first = static_cast<uint16_t>(code[0] | (code[1] << 8));
+        const bool looksLikeEntry =
+            (first & 0xff00) == 0xb500 || (first & 0xff00) == 0xb400 ||
+            (first & 0xfff0) == 0xe920 || first == 0xe92d || first == 0xb580;
+        if (!looksLikeEntry) {
+            return false;
+        }
+        const uint16_t insns[2] = {0x2001, 0x4770};
+        return writeCodeBytes(addr, insns, sizeof(insns), nullptr);
+    }
+    const uint32_t insns[2] = {0xe3a00001u, 0xe12fff1eu};
+    return writeCodeBytes(addr, insns, sizeof(insns), nullptr);
 }
 
 bool isLibraryRearchSymbol(const char *name) noexcept {
@@ -322,26 +404,17 @@ uintptr_t cbnzDest(uintptr_t addr, uint16_t h) noexcept {
     return addr + 4 + ((h >> 3) & 31) * 2 + ((h >> 9) & 1) * 64;
 }
 
-bool patchThumbHalfword(uintptr_t addr, uint16_t replacement) noexcept {
-    const long pageSize = sysconf(_SC_PAGESIZE);
-    if (pageSize <= 0) {
+// Applies a single halfword fixup discovered by byte-pattern matching. Both the
+// pattern and the replacement are recorded so the write is skipped if the site
+// no longer holds the expected original (firmware drift => fail closed).
+bool patchThumbHalfword(uintptr_t addr, uint16_t replacement,
+                        uint16_t expected) noexcept {
+    const auto *code = reinterpret_cast<const unsigned char *>(addr);
+    const uint16_t current = static_cast<uint16_t>(code[0] | (code[1] << 8));
+    if (current != expected) {
         return false;
     }
-    const uintptr_t mask = ~(static_cast<uintptr_t>(pageSize) - 1);
-    const uintptr_t pageStart = addr & mask;
-    const uintptr_t pageEnd =
-        (addr + 2 + static_cast<size_t>(pageSize) - 1) & mask;
-    if (mprotect(reinterpret_cast<void *>(pageStart),
-                 static_cast<size_t>(pageEnd - pageStart),
-                 PROT_READ | PROT_WRITE | PROT_EXEC) != 0) {
-        return false;
-    }
-    std::memcpy(reinterpret_cast<void *>(addr), &replacement, 2);
-    __builtin___clear_cache(reinterpret_cast<char *>(addr),
-                            reinterpret_cast<char *>(addr + 2));
-    return mprotect(reinterpret_cast<void *>(pageStart),
-                    static_cast<size_t>(pageEnd - pageStart),
-                    PROT_READ | PROT_EXEC) == 0;
+    return writeCodeBytes(addr, &replacement, sizeof(replacement), nullptr);
 }
 
 void patchOptionalThumbFeatureDefaults(const SegList &segs) noexcept {
@@ -350,14 +423,17 @@ void patchOptionalThumbFeatureDefaults(const SegList &segs) noexcept {
     }
     uintptr_t ucmAddr = 0;
     uint16_t ucmRep = 0;
+    uint16_t ucmOrig = 0;
     unsigned ucmMatches = 0;
 
     uintptr_t nbAddr = 0;
     uint16_t nbRep = 0;
+    uint16_t nbOrig = 0;
     unsigned nbMatches = 0;
 
     uintptr_t wsAddr = 0;
     uint16_t wsRep = 0;
+    uint16_t wsOrig = 0;
     unsigned wsMatches = 0;
 
     for (size_t si = 0; si < segs.count; ++si) {
@@ -390,6 +466,7 @@ void patchOptionalThumbFeatureDefaults(const SegList &segs) noexcept {
                             ucmAddr = br;
                             ucmRep = static_cast<uint16_t>(
                                 0xe000 | ((en - (br + 4)) >> 1));
+                            ucmOrig = halfAt(segs, br);
                             ++ucmMatches;
                         }
                     }
@@ -409,6 +486,7 @@ void patchOptionalThumbFeatureDefaults(const SegList &segs) noexcept {
                             nbAddr = br;
                             nbRep = static_cast<uint16_t>(
                                 0xe000 | ((en - (br + 4)) >> 1));
+                            nbOrig = halfAt(segs, br);
                             ++nbMatches;
                         }
                     }
@@ -435,6 +513,7 @@ void patchOptionalThumbFeatureDefaults(const SegList &segs) noexcept {
                         wsAddr = br;
                         wsRep = static_cast<uint16_t>(
                             0xe000 | ((en - (br + 4)) >> 1));
+                        wsOrig = halfAt(segs, br);
                         ++wsMatches;
                     }
                 }
@@ -443,24 +522,36 @@ void patchOptionalThumbFeatureDefaults(const SegList &segs) noexcept {
     }
 
     if (ucmMatches == 1 && ucmAddr != 0) {
-        if (patchThumbHalfword(ucmAddr, ucmRep)) {
+        if (patchThumbHalfword(ucmAddr, ucmRep, ucmOrig)) {
             g_patchedExtraGates.fetch_add(1, std::memory_order_relaxed);
         }
     }
     if (nbMatches == 1 && nbAddr != 0 && g_settings.ui2026Workspace) {
-        if (patchThumbHalfword(nbAddr, nbRep)) {
+        if (patchThumbHalfword(nbAddr, nbRep, nbOrig)) {
             g_patchedExtraGates.fetch_add(1, std::memory_order_relaxed);
         }
     }
     if (wsMatches == 1 && wsAddr != 0) {
-        if (patchThumbHalfword(wsAddr, wsRep)) {
+        if (patchThumbHalfword(wsAddr, wsRep, wsOrig)) {
             g_patchedExtraGates.fetch_add(1, std::memory_order_relaxed);
         }
     }
 }
 
+// Emergency kill switch written by the boot watchdog (and by `disable`): when
+// this file exists the native patcher stays completely hands-off, so a bad
+// firmware interaction can never put the device into a crash-restart loop.
+bool nativeDisabledByKillSwitch() noexcept {
+    static constexpr const char *kPath = "/var/local/colorsoft-pro/native-disabled";
+    struct stat st {};
+    return stat(kPath, &st) == 0;
+}
+
 void runStartupCarafePatch() noexcept {
     if (!inKppMainApp()) {
+        return;
+    }
+    if (nativeDisabledByKillSwitch()) {
         return;
     }
     loadSettingsOnce();
@@ -471,6 +562,12 @@ void runStartupCarafePatch() noexcept {
     SegList segs{};
     dl_iterate_phdr(phdrCallback, &segs);
     if (segs.count == 0) {
+        return;
+    }
+    // Symbol addresses in `.dynsym` are link-time virtual addresses. Patching
+    // them blindly is only valid for a non-relocated (non-PIE) image; for a
+    // relocated one we would write into unrelated code. Fail closed instead.
+    if (segs.loadBias != 0) {
         return;
     }
 
@@ -570,6 +667,17 @@ void runStartupCarafePatch() noexcept {
                     }
                 }
 
+                // Only patch sites whose on-disk prologue matches what is mapped
+                // right now; a mismatch means firmware drift and we back off.
+                const auto fileMatches = [&](uintptr_t addr, size_t len) {
+                    if (addr + len > fileSize) {
+                        return false;
+                    }
+                    return std::memcmp(bytes + addr,
+                                       reinterpret_cast<const void *>(addr),
+                                       len) == 0;
+                };
+
                 // Patch Library Rearchitecture gates if cleanly discovered
                 if (!overflow && libCount >= 4 && libCount <= 64) {
                     unsigned patched = 0;
@@ -582,6 +690,10 @@ void runStartupCarafePatch() noexcept {
                             }
                         }
                         if (dup) {
+                            continue;
+                        }
+                        const size_t probe = libGates[i].thumb ? 4 : 8;
+                        if (!fileMatches(libGates[i].addr, probe)) {
                             continue;
                         }
                         if (patchFunctionReturnTrue(libGates[i].addr,
@@ -609,7 +721,8 @@ void runStartupCarafePatch() noexcept {
                 }
 
                 if (g_settings.ui2026PdocCovers && pdocCount == 1 &&
-                    pdocGate.addr != 0) {
+                    pdocGate.addr != 0 &&
+                    fileMatches(pdocGate.addr, pdocGate.thumb ? 4 : 8)) {
                     if (patchFunctionReturnTrue(pdocGate.addr, pdocGate.size,
                                                 pdocGate.thumb)) {
                         g_patchedExtraGates.fetch_add(1,
@@ -633,7 +746,8 @@ bool matchCxxStr(const GccCxx11String *s, const char *lit) noexcept {
 }
 
 bool shouldForceWeblabT1(const GccCxx11String *weblab) noexcept {
-    if (!g_settings.ui2026Enabled || !inKppMainApp()) {
+    if (!g_settings.ui2026Enabled || !inKppMainApp() ||
+        nativeDisabledByKillSwitch()) {
         return false;
     }
     // Primary 2026 Carafe / Library Rearchitecture account precondition
@@ -794,6 +908,11 @@ kppmod_init_v2(const kppmod_api_v2 *api, const kppmod_context_v2 *context) {
         return EPROTO;
     }
     if (!inKppMainApp()) {
+        return 0;
+    }
+    if (nativeDisabledByKillSwitch()) {
+        api->log(context, LOG_INFO,
+                 "Colorsoft Pro 2026 native hooks disabled by boot watchdog");
         return 0;
     }
     if (!g_settings.ui2026Enabled) {
