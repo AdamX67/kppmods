@@ -1,26 +1,65 @@
 {
   "schema_version": 2,
   "id": "colorsoft-pro",
-  "version": "1.0.0",
+  "version": "1.7.4",
   "title": "Colorsoft Pro",
-  "description": "Kaleido 3 high-contrast ColorShelf launcher, Vivid UI Quick Settings, highlight presets, calibration strip, and firmware 5.20.3 native rendering overrides.",
+  "description": "2026 Carafe Kindle UI Enabler + Personalization Toolkit: unlocks Amazon's 2026 Carafe Sidebar, Swipe-Up Task Switcher, Jump Back In Home & Library Tags on 5.20.3, plus Kalam UI font, stock Home wallpapers, and Kaleido 3 Vivid tools.",
   "ui": ["main.jsx"],
   "needs": ["ui-host", "mod-manager"],
   "options": {
-    "tabTitle": "ColorShelf",
     "targetFirmware": "5.20.3",
     "targetArchitecture": "kindlehf"
   },
   "settings": {
+    "ui2026Enabled": true,
+    "ui2026HomeLaunchpad": true,
+    "ui2026Genres": true,
+    "ui2026PdocCovers": true,
+    "ui2026Workspace": false,
+    "ui2026SearchWeblabs": false,
+    "ui2026CloudWeblabs": false,
+    "ui2026ExitFix": true,
+    "ui2026KeepRailInCollections": true,
     "vividEnabled": true,
     "themePreset": "vivid-editorial",
     "highlightSwatch": "sunburst-amber",
-    "hideStorefront": true,
-    "gridMode": "gallery",
-    "boldStatusBadges": true,
-    "replaceHome": true
+    "uiFont": "kalam",
+    "homeBackground": "none",
+    "restartTheme": "editorial",
+    "restartQuote": "“Every page in full Kaleido 3 color.”",
+    "restartOwnerName": "My Kindle",
+    "restartShowGreeting": true,
+    "watchdogEnabled": true,
+    "watchdogCrashThreshold": 2
   },
   "settingsSchema": {
+    "ui2026Enabled": {
+      "type": "boolean"
+    },
+    "ui2026HomeLaunchpad": {
+      "type": "boolean"
+    },
+    "ui2026Genres": {
+      "type": "boolean"
+    },
+    "ui2026PdocCovers": {
+      "type": "boolean"
+    },
+    "ui2026Workspace": {
+      "type": "boolean"
+    },
+    "ui2026SearchWeblabs": {
+      "type": "boolean"
+    },
+    "ui2026CloudWeblabs": {
+      "type": "boolean"
+    },
+    "ui2026ExitFix": {
+      "type": "boolean"
+    },
+    "ui2026KeepRailInCollections": {
+      "type": "boolean"
+    },
     "vividEnabled": {
       "type": "boolean"
     },
@@ -30,17 +69,29 @@
     "highlightSwatch": {
       "type": "string"
     },
-    "hideStorefront": {
-      "type": "boolean"
-    },
-    "gridMode": {
+    "uiFont": {
       "type": "string"
     },
-    "boldStatusBadges": {
+    "homeBackground": {
+      "type": "string"
+    },
+    "restartTheme": {
+      "type": "string"
+    },
+    "restartQuote": {
+      "type": "string"
+    },
+    "restartOwnerName": {
+      "type": "string"
+    },
+    "restartShowGreeting": {
       "type": "boolean"
     },
-    "replaceHome": {
+    "watchdogEnabled": {
       "type": "boolean"
+    },
+    "watchdogCrashThreshold": {
+      "type": "number"
     }
   },
   "actions": {
@@ -49,33 +100,61 @@
       "user": "framework",
       "timeout": 10
     },
-    "open-colorshelf": {
+    "open-toolkit": {
       "argv": [
         "/usr/bin/lipc-set-prop",
         "com.lab126.appmgrd",
         "start",
-        "app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_COLORSHELF"
+        "app://com.lab126.KPPMainApp/?view=KPP_MOD_COLORSOFT_PRO_VIVID_STUDIO"
       ],
       "user": "framework",
+      "timeout": 10
+    },
+    "enable-2026-ui": {
+      "argv": ["/bin/sh", "enable-2026-ui.sh", "enable-and-reload"],
+      "user": "root",
+      "timeout": 20
+    },
+    "disable-2026-ui": {
+      "argv": ["/bin/sh", "enable-2026-ui.sh", "disable-and-reload"],
+      "user": "root",
+      "timeout": 20
+    },
+    "recover-colorsoft-pro": {
+      "argv": ["/bin/sh", "recover.sh", "full"],
+      "user": "root",
+      "timeout": 30
+    },
+    "arm-crash-watchdog": {
+      "argv": ["/bin/sh", "watchdog.sh", "arm"],
+      "user": "root",
       "timeout": 10
     }
   },
   "apps": [
     {
-      "id": "colorshelf",
-      "title": "ColorShelf",
-      "icon": "assets/colorshelf.svg",
-      "action": "open-colorshelf"
+      "id": "colorsoft-toolkit",
+      "title": "Colorsoft Toolkit",
+      "icon": "assets/toolkit.svg",
+      "action": "open-toolkit"
     }
   ],
   "native": {
-    "kppmainapp": ["lib/libkppmods-colorsoft-pro.so"]
+    "kppmainapp": [
+      "lib/libkppmods-colorsoft-pro.so",
+      "lib/libkppmods-colorsoft-carafe.so"
+    ]
   },
   "modules": [
     {
       "id": "colorsoft-vivid",
       "process": "kppmainapp",
       "path": "lib/libkppmods-colorsoft-pro.so"
+    },
+    {
+      "id": "colorsoft-carafe",
+      "process": "kppmainapp",
+      "path": "lib/libkppmods-colorsoft-carafe.so"
     }
   ]
 }

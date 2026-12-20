@@ -2,6 +2,8 @@
 #include <string>
 #include <vector>
 namespace kppmods {
-int runCommand(const std::vector<std::string> &args);
-std::string captureCommand(const std::vector<std::string> &args);
+// Bounded helpers: a wedged Upstart or daemon must never block a reload.
+int runCommand(const std::vector<std::string> &args, int timeoutSeconds = 30);
+std::string captureCommand(const std::vector<std::string> &args,
+                           int timeoutSeconds = 30);
 } // namespace kppmods

@@ -1,0 +1,16 @@
+{
+  global:
+    open;
+    open64;
+    openat;
+    openat64;
+    fopen;
+    access;
+    faccessat;
+    stat;
+    stat64;
+    lstat;
+    lstat64;
+  local:
+    *;
+};

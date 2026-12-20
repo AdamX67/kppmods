@@ -5,6 +5,5 @@ __pycache__/
 .ruff_cache/
 /build/
 /dist/
-/releases/
 .DS_Store
 CMakeUserPresets.json

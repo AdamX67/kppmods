@@ -407,9 +407,10 @@ h1 {
 .quick-scrim {
   position: absolute;
   inset: 40px 0 0;
-  background: #0005;
+  background: #0006;
   z-index: 4;
   border: 0;
+  backdrop-filter: blur(1.5px);
 }
 .quick-panel {
   position: absolute;
@@ -417,63 +418,181 @@ h1 {
   right: 0;
   top: 40px;
   z-index: 5;
-  background: #fff;
-  padding: 22px 28px;
-  box-shadow: 0 6px 12px #0003;
+  max-height: calc(100% - 40px);
+  overflow: auto;
+  background: #fbfaf7;
+  border-bottom: 2px solid #000;
+  padding: 6px 24px 22px;
+  box-shadow: 0 10px 24px #0004;
+  animation: quick-panel-in 180ms ease-out;
+}
+@keyframes quick-panel-in {
+  from {
+    transform: translateY(-14px);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.quick-drawer-grip {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 10px;
+  cursor: pointer;
+}
+.quick-drawer-grip span {
+  width: 54px;
+  height: 5px;
+  background: #c9c6bf;
+  border-radius: 3px;
 }
 .quick-title {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 12px;
+  border-bottom: 2px solid #000;
+  padding-bottom: 10px;
 }
 .quick-title h2 {
-  font-size: 22px;
+  font-size: 23px;
   margin: 0;
+  letter-spacing: -0.2px;
 }
-.quick-title button {
-  background: none;
-  border: 0;
-  font-size: 32px;
+.quick-subtitle {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #6a6a6a;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.quick-title button.quick-close {
+  background: #fff;
+  border: 2px solid #000;
+  width: 34px;
+  height: 34px;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 700;
+  cursor: pointer;
+}
+.quick-segment {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+.quick-segment button {
+  flex: 0 0 auto;
+  border: 1.5px solid #000;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.quick-segment button.selected {
+  background: #000;
+  color: #fff;
 }
 .quick-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 15px;
-  margin: 22px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
 }
-.quick-buttons button {
+.quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 86px;
+  background: #fff;
+  border: 1.5px solid #000;
+  padding: 10px 10px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+.quick-tile:hover {
+  background: #f1efe9;
+}
+.quick-tile.active {
+  background: #000;
+  color: #fff;
+}
+.quick-tile.active .quick-tile-meta {
+  color: #d6d6d6;
+}
+.quick-tile-icon {
+  font-size: 22px;
+  line-height: 1;
+  height: 26px;
   display: flex;
   align-items: center;
-  flex-direction: column;
-  gap: 10px;
-  width: 110px;
-  min-height: 92px;
-  background: white;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  padding: 12px;
-  font-size: 15px;
+}
+.quick-tile-label {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.quick-tile-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: #6a6a6a;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 .quick-symbol {
-  font-size: 28px;
-  height: 32px;
+  font-size: 22px;
+  height: 26px;
 }
-.quick-buttons img {
-  width: 32px;
-  height: 32px;
+.quick-buttons img,
+.quick-tile img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.quick-sliders {
+  border-top: 1.5px solid #ddd9d1;
+  padding-top: 6px;
+  margin-top: 4px;
 }
 .quick-slider {
   display: block;
-  margin: 18px 0;
+  margin: 14px 0;
 }
 .quick-slider > span {
   display: flex;
   justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
 }
 .quick-slider input {
   width: 100%;
-  margin-top: 15px;
+  margin-top: 10px;
   accent-color: #111;
+}
+.quick-footer-link {
+  width: 100%;
+  margin-top: 10px;
+  border: 2px solid #000;
+  background: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 9px;
+  cursor: pointer;
+}
+.quick-footer-link:hover {
+  background: #000;
+  color: #fff;
 }
 .quiet {
   color: #888;
